@@ -27,6 +27,27 @@ from .inventory import catat_pemakaian_bahan, jurnalkan_hpp_bahan
 logger = logging.getLogger(__name__)
 
 
+def _scoped_by_role(base_qs, user):
+    """Sama persis dengan scoping role di JobBoardViewSet.get_queryset() (lihat
+    komentar di sana) -- diekstrak supaya endpoint `produk-pilihan` bisa
+    menghitung produk yang tersedia di antrean TANPA menduplikasi ~15 baris
+    aturan visibilitas owner/manager/admin vs spv/kordiv vs staff."""
+    if user.role in ['owner', 'manager', 'admin']:
+        return base_qs
+    if user.role in ('spv', 'kordiv'):
+        divisi_ids = get_subordinate_divisi_ids(user)
+        return base_qs.filter(
+            Q(pic_staff_id__in=get_subordinate_user_ids(user)) |
+            Q(pic_staff__isnull=True, tahap__divisi_id__in=divisi_ids)
+        )
+    if user.divisi:
+        return base_qs.filter(
+            Q(pic_staff=user) |
+            Q(pic_staff__isnull=True, tahap__divisi=user.divisi)
+        )
+    return base_qs.filter(pic_staff=user)
+
+
 def _catat_aktivitas_order(job, user, tindakan, keterangan):
     """Catat OrderActivityLog — hanya berlaku untuk job dari alur order/WA.
 
@@ -583,20 +604,8 @@ class JobBoardViewSet(viewsets.ModelViewSet):
         # ditemukan 2026-09-23, sebelumnya cuma fail-open ke lingkup
         # bawahan tanpa unassigned -- sekarang benar-benar scoped ke divisi
         # tim, bukan dihilangkan).
-        elif user.role in ('spv', 'kordiv'):
-            divisi_ids = get_subordinate_divisi_ids(user)
-            scoped_qs = base_qs.filter(
-                Q(pic_staff_id__in=get_subordinate_user_ids(user)) |
-                Q(pic_staff__isnull=True, tahap__divisi_id__in=divisi_ids)
-            )
-        # Staff: bisa lihat job miliknya ATAU job unassigned di divisinya
-        elif user.divisi:
-            scoped_qs = base_qs.filter(
-                Q(pic_staff=user) |
-                Q(pic_staff__isnull=True, tahap__divisi=user.divisi)
-            )
         else:
-            scoped_qs = base_qs.filter(pic_staff=user)
+            scoped_qs = _scoped_by_role(base_qs, user)
 
         # ── Filter opsional (papan produksi staff, fitur 2026-09-07) ──
         # Sebelumnya frontend menarik SELURUH riwayat job (semua status,
@@ -622,6 +631,29 @@ class JobBoardViewSet(viewsets.ModelViewSet):
         tahap = self.request.query_params.get('tahap')
         if tahap:
             scoped_qs = scoped_qs.filter(tahap__nama__iexact=tahap.strip())
+
+        # Pencarian order (Antrean Global, fitur 2026-12-02): cocokkan nomor
+        # order/nota, nama pelanggan, atau nomor WA -- sumber order maupun POS,
+        # sesuai cabang mana yang terisi (`job_tepat_satu_sumber` constraint).
+        search = (self.request.query_params.get('search') or '').strip()
+        if search:
+            scoped_qs = scoped_qs.filter(
+                Q(order_item__order__id__icontains=search)
+                | Q(order_item__order__nama__icontains=search)
+                | Q(order_item__order__nomor_wa__icontains=search)
+                | Q(pos_sale_item__sale__nomor__icontains=search)
+                | Q(pos_sale_item__sale__pelanggan__nama__icontains=search)
+            )
+
+        # Filter produk (Antrean Global, fitur 2026-12-02): nama produk item
+        # order (`jenis_produk`) atau nama snapshot item POS, exact match dari
+        # dropdown (opsinya datang dari action `produk-pilihan` di bawah).
+        produk = (self.request.query_params.get('produk') or '').strip()
+        if produk:
+            scoped_qs = scoped_qs.filter(
+                Q(order_item__jenis_produk__iexact=produk)
+                | Q(pos_sale_item__nama_snapshot__iexact=produk)
+            )
 
         # Pengelompokan per unit bisnis (Papan Kerja owner/manager/admin). Unit sebuah SPK:
         # unit pesanan / nota POS asalnya; bila tak ada, unit divisi tahapnya.
@@ -658,6 +690,29 @@ class JobBoardViewSet(viewsets.ModelViewSet):
             )
 
         return scoped_qs
+
+    @action(detail=False, methods=['get'], url_path='produk-pilihan', permission_classes=[IsAuthenticated])
+    def produk_pilihan(self, request):
+        """GET /api/jobs/produk-pilihan/ -- daftar nama produk yang SEDANG
+        antrean (unassigned, status 'antrean') untuk dropdown filter produk
+        Antrean Global. Dihitung dari queryset unassigned-antrean penuh
+        (abai parameter search/tahap/produk/page sendiri) supaya daftar opsi
+        tidak ikut menyusut saat user sedang mengetik di kotak cari atau
+        memilih tahap -- hanya scoping role (`_scoped_by_role`, sama dgn
+        get_queryset) yang tetap berlaku, jadi staff/SPV/Kordiv tetap cuma
+        melihat produk dari divisi yang berhak mereka lihat."""
+        user = request.user
+        qs = _scoped_by_role(JobBoard.objects.all(), user).filter(
+            pic_staff__isnull=True, status_pekerjaan='antrean',
+        )
+        order_produk = qs.filter(order_item__isnull=False).values_list(
+            'order_item__jenis_produk', flat=True,
+        ).distinct()
+        pos_produk = qs.filter(pos_sale_item__isnull=False).values_list(
+            'pos_sale_item__nama_snapshot', flat=True,
+        ).distinct()
+        nama_list = sorted({n for n in (*order_produk, *pos_produk) if n})
+        return Response(nama_list)
 
     @action(detail=False, methods=['get'], url_path='ringkasan-tim', permission_classes=[IsAuthenticated])
     def ringkasan_tim(self, request):

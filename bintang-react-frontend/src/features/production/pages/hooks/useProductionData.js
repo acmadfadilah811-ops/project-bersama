@@ -13,6 +13,10 @@ export default function useProductionData() {
   // Antrean Global Divisi (job unassigned yang bisa diklaim).
   const [claimPool, setClaimPool] = useState([]);
   const [claimPoolCount, setClaimPoolCount] = useState(0);
+  // Opsi dropdown filter produk Antrean Global (fitur 2026-12-02) -- daftar
+  // nama produk yang SEDANG antrean di divisi/scope user, independen dari
+  // search/produk/page yang sedang aktif (lihat endpoint produk-pilihan).
+  const [produkPilihan, setProdukPilihan] = useState([]);
   // Pekerjaan Saya -- kerja aktif (Antrean/Progress/Gagal-Batal-Kendala).
   const [jobs, setJobs] = useState([]);
   const [jobsCount, setJobsCount] = useState(0);
@@ -57,7 +61,7 @@ export default function useProductionData() {
   // terakhirnya (lewat ref) supaya refetch setelah aksi (klaim/mulai/
   // selesai) bisa dipanggil ulang tanpa perlu parameter dari pemanggil.
   // Fitur redesign kanban 2026-09-07.
-  const claimPoolParamsRef = useRef({ page: 1, pageSize: 30, tahap: '' });
+  const claimPoolParamsRef = useRef({ page: 1, pageSize: 30, tahap: '', search: '', produk: '' });
   const activeJobsParamsRef = useRef({ page: 1, pageSize: 100 });
   // todayISO() (utils/date.js) -- BUKAN toISOString().slice(0,10): itu
   // tanggal UTC, jadi dini hari WIB (00:00-07:00) salah jatuh ke "kemarin"
@@ -72,6 +76,11 @@ export default function useProductionData() {
     try {
       const query = { unassigned: true, status_pekerjaan: 'antrean', page: merged.page, page_size: merged.pageSize };
       if (merged.tahap) query.tahap = merged.tahap;
+      // Cari order (nomor/nama pelanggan/WA/nomor nota) + filter produk
+      // (fitur 2026-12-02) -- sama-sama difilter di server (lihat
+      // JobBoardViewSet.get_queryset) supaya tetap benar walau dipaginasi.
+      if (merged.search) query.search = merged.search;
+      if (merged.produk) query.produk = merged.produk;
       // Urutan Antrean Global (SPK-02 UAT): 'waktu_masuk' (FIFO) atau
       // 'deadline' (tersegera dulu). Kosong = bawaan (terbaru dulu).
       if (merged.urutan) query.urutan = merged.urutan;
@@ -196,6 +205,17 @@ export default function useProductionData() {
       setPricelists(Array.isArray(res.data) ? res.data : (res.data?.results || []));
     } catch (err) {
       console.error('Failed to fetch pricelists:', err);
+    }
+  }, []);
+
+  // Opsi dropdown filter produk Antrean Global -- dipanggil sekali saat tab
+  // dibuka (bukan tiap keystroke search), lihat JobBoardViewSet.produk_pilihan.
+  const fetchProdukPilihan = useCallback(async () => {
+    try {
+      const res = await apiClient.get('/jobs/produk-pilihan/');
+      setProdukPilihan(Array.isArray(res.data) ? res.data : []);
+    } catch (err) {
+      console.error('Failed to fetch produk pilihan:', err);
     }
   }, []);
 
@@ -336,6 +356,8 @@ export default function useProductionData() {
   return {
     claimPool,
     claimPoolCount,
+    produkPilihan,
+    fetchProdukPilihan,
     jobs,
     jobsCount,
     doneJobs,

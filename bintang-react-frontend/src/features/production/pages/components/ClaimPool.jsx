@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Inbox, UserCheck, UserPlus, Ruler, Clipboard, AlertCircle, Layers, ClipboardList, ArrowUpDown } from 'lucide-react';
+import { Inbox, UserCheck, UserPlus, Ruler, Clipboard, AlertCircle, Layers, ClipboardList, ArrowUpDown, Search, Filter } from 'lucide-react';
 import DeadlineBadge from '../../components/DeadlineBadge';
 import JobMacetBadge from '../../components/JobMacetBadge';
 
@@ -28,6 +28,11 @@ export default function ClaimPool({
   // (JobBoardViewSet.get_queryset) -- bukan sortir client-side -- supaya
   // tetap benar walau dipaginasi.
   urutan = '', onUrutanChange,
+  // Cari order + filter produk (fitur 2026-12-02). Sama-sama dikirim ke
+  // server (search/produk, lihat JobBoardViewSet.get_queryset) supaya tetap
+  // benar walau dipaginasi -- bukan filter client-side di atas 1 halaman.
+  searchInput = '', onSearchInputChange,
+  produkOptions = [], produkFilter = '', onProdukFilterChange,
 }) {
   const totalPages = Math.max(1, Math.ceil(claimPoolCount / pageSize));
   const [assignPilihan, setAssignPilihan] = useState({});
@@ -117,6 +122,36 @@ export default function ClaimPool({
         </div>
       </div>
 
+      {/* CARI ORDER + FILTER PRODUK (fitur 2026-12-02) */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+        <div className="relative flex-1 min-w-0">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
+          <input
+            type="text"
+            value={searchInput}
+            onChange={(e) => onSearchInputChange(e.target.value)}
+            placeholder="Cari nomor order/nota, nama pelanggan, atau no. WA..."
+            className="w-full border border-slate-200 rounded-lg pl-8 pr-3 py-1.5 text-[11px] font-semibold text-slate-700 outline-none focus:border-indigo-300 bg-white shadow-3xs"
+          />
+        </div>
+        {produkOptions.length > 0 && (
+          <label className="flex items-center gap-1.5 shrink-0">
+            <Filter className="w-3 h-3 text-slate-400" />
+            <select
+              value={produkFilter}
+              onChange={(e) => onProdukFilterChange(e.target.value)}
+              className="border border-slate-200 rounded-lg px-2 py-1.5 text-[10.5px] font-extrabold text-slate-700 bg-white outline-none cursor-pointer max-w-[180px]"
+              title="Filter produk"
+            >
+              <option value="">Semua Produk</option>
+              {produkOptions.map((nama) => (
+                <option key={nama} value={nama}>{nama}</option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+
       {/* FILTER BAR TAHAP PRODUKSI */}
       {tahapOptions.length > 0 && (
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none select-none">
@@ -153,10 +188,14 @@ export default function ClaimPool({
             <Inbox size={24} />
           </div>
           <h3 className="text-sm font-bold text-slate-700">
-            {tahapFilter ? 'Antrean Kosong' : 'Antrean Bersih!'}
+            {(tahapFilter || searchInput || produkFilter) ? 'Antrean Kosong' : 'Antrean Bersih!'}
           </h3>
           <p className="text-xs text-slate-400 mt-1 text-center max-w-xs">
-            {tahapFilter
+            {searchInput
+              ? `Tidak ada antrean yang cocok dengan "${searchInput}".`
+              : produkFilter
+              ? `Tidak ada antrean pekerjaan untuk produk "${produkFilter}".`
+              : tahapFilter
               ? `Tidak ada antrean pekerjaan pada tahap "${tahapFilter}".`
               : 'Saat ini tidak ada pekerjaan unassigned untuk divisi Anda.'}
           </p>

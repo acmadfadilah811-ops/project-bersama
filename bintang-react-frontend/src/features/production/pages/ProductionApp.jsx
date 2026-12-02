@@ -164,6 +164,8 @@ export default function ProductionApp() {
     jobs,
     claimPool,
     claimPoolCount,
+    produkPilihan,
+    fetchProdukPilihan,
     doneJobs,
     doneJobsCount,
     loading,
@@ -196,6 +198,17 @@ export default function ProductionApp() {
   // Urutan Antrean Global (SPK-02 UAT, 2026-09-29): '' = bawaan (terbaru
   // dulu), 'waktu_masuk' = FIFO, 'deadline' = tersegera dulu.
   const [claimPoolUrutan, setClaimPoolUrutan] = useState('');
+  // Cari order + filter produk Antrean Global (fitur 2026-12-02). `claimPoolSearchInput`
+  // = nilai kotak ketik (langsung), `claimPoolSearch` = nilai yang DIKIRIM ke server
+  // setelah jeda 400ms -- sama pola debounce dengan GlobalListPanel.jsx, supaya tidak
+  // fetch ke server di setiap ketikan huruf.
+  const [claimPoolSearchInput, setClaimPoolSearchInput] = useState('');
+  const [claimPoolSearch, setClaimPoolSearch] = useState('');
+  const [claimPoolProduk, setClaimPoolProduk] = useState('');
+  useEffect(() => {
+    const id = setTimeout(() => setClaimPoolSearch(claimPoolSearchInput.trim()), 400);
+    return () => clearTimeout(id);
+  }, [claimPoolSearchInput]);
 
   // Kanban Personal -- kategori aktif yang ditampilkan penuh di tengah
   // (redesign navigasi 2026-09-07: sebelumnya 4 kolom sekaligus berdampingan,
@@ -291,7 +304,8 @@ export default function ProductionApp() {
   useEffect(() => {
     if (!modeInitialized || isAdminMode) return;
     if (activeTab === 'claim_pool') {
-      fetchClaimPool({ page: claimPoolPage, pageSize: claimPoolPageSize, tahap: claimPoolTahap, urutan: claimPoolUrutan });
+      fetchClaimPool({ page: claimPoolPage, pageSize: claimPoolPageSize, tahap: claimPoolTahap, urutan: claimPoolUrutan, search: claimPoolSearch, produk: claimPoolProduk });
+      fetchProdukPilihan();
     } else if (activeTab === 'kanban_personal') {
       fetchMyActiveJobs();
       fetchMyDoneJobs({ page: donePage, pageSize: donePageSize, dateFrom: doneDateFrom, dateTo: doneDateTo });
@@ -300,16 +314,16 @@ export default function ProductionApp() {
   }, [modeInitialized, isAdminMode, activeTab]);
 
   // Filter/halaman Antrean Global Divisi berubah -> refetch (reset ke
-  // halaman 1 saat tahap berubah, bukan saat page itu sendiri berubah).
+  // halaman 1 saat tahap/cari/produk berubah, bukan saat page itu sendiri berubah).
   useEffect(() => {
     if (!modeInitialized || isAdminMode || activeTab !== 'claim_pool') return;
-    fetchClaimPool({ page: claimPoolPage, pageSize: claimPoolPageSize, tahap: claimPoolTahap, urutan: claimPoolUrutan }, true);
+    fetchClaimPool({ page: claimPoolPage, pageSize: claimPoolPageSize, tahap: claimPoolTahap, urutan: claimPoolUrutan, search: claimPoolSearch, produk: claimPoolProduk }, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [claimPoolPage, claimPoolPageSize, claimPoolTahap, claimPoolUrutan]);
+  }, [claimPoolPage, claimPoolPageSize, claimPoolTahap, claimPoolUrutan, claimPoolSearch, claimPoolProduk]);
 
   useEffect(() => {
     setClaimPoolPage(1);
-  }, [claimPoolTahap, claimPoolUrutan]);
+  }, [claimPoolTahap, claimPoolUrutan, claimPoolSearch, claimPoolProduk]);
 
   // Filter/halaman kolom Selesai berubah -> refetch.
   useEffect(() => {
@@ -431,6 +445,11 @@ export default function ProductionApp() {
       tahapOptions={tahapList.filter((t) => t.divisi === user?.divisi)}
       tahapFilter={claimPoolTahap}
       onTahapFilterChange={setClaimPoolTahap}
+      searchInput={claimPoolSearchInput}
+      onSearchInputChange={setClaimPoolSearchInput}
+      produkOptions={produkPilihan}
+      produkFilter={claimPoolProduk}
+      onProdukFilterChange={setClaimPoolProduk}
       urutan={claimPoolUrutan}
       onUrutanChange={setClaimPoolUrutan}
       page={claimPoolPage}

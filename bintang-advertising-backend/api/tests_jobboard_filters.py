@@ -12,13 +12,16 @@ role yang sudah ada, jadi staff tetap tidak bisa lihat job staff lain/divisi
 lain walau filter baru ini dipasang. Fitur redesign kanban 2026-09-07.
 """
 
+from decimal import Decimal
+
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from api.machine_models import Mesin, PenggunaanMesin
-from api.models import Divisi, TahapProses, JobBoard, Order, OrderItem
+from api.models import Divisi, Product, TahapProses, JobBoard, Order, OrderItem
 from api.permissions import get_subordinate_user_ids
+from api.pos_models import POSSale, POSSaleItem
 from hr.models import Absensi
 
 User = get_user_model()
@@ -151,6 +154,116 @@ class JobBoardFiltersTests(APITestCase):
         self.assertIn(self.job_unassigned_a.id, ids)
         self.assertNotIn(self.job_unassigned_b.id, ids)
         self.assertNotIn(self.job_a2.id, ids)
+
+
+class JobBoardSearchProdukFiltersTests(APITestCase):
+    """Antrean Global (fitur 2026-12-02): kotak cari order + dropdown filter
+    produk di GET /api/jobs/ (query params `search`/`produk`), dan daftar
+    opsi produk dari GET /api/jobs/produk-pilihan/."""
+
+    def setUp(self):
+        self.divisi = Divisi.objects.create(nama='Divisi Cari Produk')
+        self.tahap = TahapProses.objects.create(nama='Tahap Cari Produk', divisi=self.divisi, urutan=1)
+        self.divisi_lain = Divisi.objects.create(nama='Divisi Cari Produk Lain')
+        self.tahap_lain = TahapProses.objects.create(nama='Tahap Cari Produk Lain', divisi=self.divisi_lain, urutan=1)
+
+        self.staff = User.objects.create_user(
+            username='staff_cari_produk', password='pw12345', role='staff', divisi=self.divisi,
+        )
+        self.owner = User.objects.create_user(username='owner_cari_produk', password='pw12345', role='owner')
+        today = timezone.localdate()
+        Absensi.objects.create(staff=self.staff, tanggal=today, jam_masuk=timezone.now())
+
+        order_banner = Order.objects.create(id='ORD-CARI-BANNER', nomor_wa='08199990001', nama='Budi Pelanggan')
+        item_banner = OrderItem.objects.create(order=order_banner, jenis_produk='Banner Outdoor', qty=1, harga_jual=50000)
+        self.job_banner = JobBoard.objects.create(
+            order_item=item_banner, tahap=self.tahap, pic_staff=None, status_pekerjaan='antrean',
+        )
+
+        order_kartu = Order.objects.create(id='ORD-CARI-KARTU', nomor_wa='08199990002', nama='Siti Pelanggan')
+        item_kartu = OrderItem.objects.create(order=order_kartu, jenis_produk='Kartu Nama', qty=1, harga_jual=20000)
+        self.job_kartu = JobBoard.objects.create(
+            order_item=item_kartu, tahap=self.tahap, pic_staff=None, status_pekerjaan='antrean',
+        )
+
+        produk_pos = Product.objects.create(nama='Stiker POS', harga_beli=1000, harga_jual_toko=5000, qty_stok=10)
+        sale = POSSale.objects.create(nomor='POS-CARI-1', total=Decimal('5000'), status='paid')
+        item_pos = POSSaleItem.objects.create(
+            sale=sale, product=produk_pos, nama_snapshot='Stiker POS', harga_snapshot=Decimal('5000'),
+            qty=Decimal('1'), subtotal=Decimal('5000'),
+        )
+        self.job_pos = JobBoard.objects.create(
+            pos_sale_item=item_pos, tahap=self.tahap, pic_staff=None, status_pekerjaan='antrean',
+        )
+
+        # Divisi lain -- tidak boleh pernah ikut muncul di hasil staff/owner saat scoping role aktif.
+        order_lain = Order.objects.create(id='ORD-CARI-LAIN', nomor_wa='08199990003', nama='Banner Divisi Lain')
+        item_lain = OrderItem.objects.create(order=order_lain, jenis_produk='Banner Outdoor', qty=1, harga_jual=50000)
+        self.job_lain = JobBoard.objects.create(
+            order_item=item_lain, tahap=self.tahap_lain, pic_staff=None, status_pekerjaan='antrean',
+        )
+
+    def test_search_by_nomor_order(self):
+        self.client.force_authenticate(user=self.owner)
+        res = self.client.get('/api/jobs/', {'search': 'CARI-BANNER'})
+        self.assertEqual(res.status_code, 200, res.content)
+        rows = res.data['results'] if isinstance(res.data, dict) else res.data
+        ids = {r['id'] for r in rows}
+        self.assertEqual(ids, {self.job_banner.id})
+
+    def test_search_by_nama_pelanggan(self):
+        self.client.force_authenticate(user=self.owner)
+        res = self.client.get('/api/jobs/', {'search': 'Siti'})
+        self.assertEqual(res.status_code, 200, res.content)
+        rows = res.data['results'] if isinstance(res.data, dict) else res.data
+        ids = {r['id'] for r in rows}
+        self.assertEqual(ids, {self.job_kartu.id})
+
+    def test_search_by_nomor_nota_pos(self):
+        self.client.force_authenticate(user=self.owner)
+        res = self.client.get('/api/jobs/', {'search': 'POS-CARI-1'})
+        self.assertEqual(res.status_code, 200, res.content)
+        rows = res.data['results'] if isinstance(res.data, dict) else res.data
+        ids = {r['id'] for r in rows}
+        self.assertEqual(ids, {self.job_pos.id})
+
+    def test_produk_filter_exact_match_order_dan_pos(self):
+        self.client.force_authenticate(user=self.staff)
+        res = self.client.get('/api/jobs/', {'unassigned': 'true', 'produk': 'Banner Outdoor'})
+        self.assertEqual(res.status_code, 200, res.content)
+        rows = res.data['results'] if isinstance(res.data, dict) else res.data
+        ids = {r['id'] for r in rows}
+        # Staff cuma lihat divisinya sendiri -- job_lain (divisi lain, produk sama) TIDAK ikut.
+        self.assertEqual(ids, {self.job_banner.id})
+
+        res_pos = self.client.get('/api/jobs/', {'unassigned': 'true', 'produk': 'Stiker POS'})
+        rows_pos = res_pos.data['results'] if isinstance(res_pos.data, dict) else res_pos.data
+        self.assertEqual({r['id'] for r in rows_pos}, {self.job_pos.id})
+
+    def test_produk_pilihan_scoped_ke_divisi_sendiri(self):
+        """Dropdown opsi produk staff hanya berisi produk di divisinya --
+        'Banner Outdoor' punya job di divisi lain juga, tapi tetap muncul
+        (ada di divisi staff), sedangkan produk yang CUMA ada di divisi lain
+        tidak boleh muncul."""
+        self.client.force_authenticate(user=self.staff)
+        res = self.client.get('/api/jobs/produk-pilihan/')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(set(res.data), {'Banner Outdoor', 'Kartu Nama', 'Stiker POS'})
+
+    def test_produk_pilihan_owner_lihat_semua_divisi(self):
+        self.client.force_authenticate(user=self.owner)
+        res = self.client.get('/api/jobs/produk-pilihan/')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(set(res.data), {'Banner Outdoor', 'Kartu Nama', 'Stiker POS'})
+
+    def test_produk_pilihan_abaikan_filter_search_sendiri(self):
+        """Daftar opsi tidak boleh ikut menyusut walau user sedang mengetik
+        di kotak cari -- ini endpoint TERPISAH, query param di request ini
+        sendiri tidak relevan (tidak dibaca sama sekali oleh produk_pilihan)."""
+        self.client.force_authenticate(user=self.owner)
+        res = self.client.get('/api/jobs/produk-pilihan/', {'search': 'Siti', 'produk': 'Kartu Nama'})
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(set(res.data), {'Banner Outdoor', 'Kartu Nama', 'Stiker POS'})
 
 
 class GetSubordinateUserIdsTests(APITestCase):
