@@ -260,17 +260,19 @@ export default function KanbanPersonal({
 
                           {colKey === 'progress' && (
                             <div className="flex items-center gap-1">
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onSplit(job);
-                                }}
-                                title="Bagi sisa qty ke operator lain"
-                                className="flex items-center gap-0.5 px-2 py-1 rounded bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 text-[9px] font-extrabold shadow-sm"
-                              >
-                                <Users size={10} />
-                                Bagi
-                              </button>
+                              {job.bisa_dibagi_operator && (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onSplit(job);
+                                  }}
+                                  title="Bagi sisa qty ke operator lain"
+                                  className="flex items-center gap-0.5 px-2 py-1 rounded bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 text-[9px] font-extrabold shadow-sm"
+                                >
+                                  <Users size={10} />
+                                  Bagi
+                                </button>
+                              )}
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation();

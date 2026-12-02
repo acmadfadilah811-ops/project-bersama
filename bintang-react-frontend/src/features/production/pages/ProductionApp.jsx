@@ -949,7 +949,8 @@ export default function ProductionApp() {
                 <div className="shrink-0 px-1 flex flex-wrap gap-1">
                   <DeadlineBadge deadline={selectedWorkspaceJob.deadline} jam={selectedWorkspaceJob.deadline_jam} />
                   <JobMacetBadge job={selectedWorkspaceJob} ambangAntreanJam={ambangAntreanJam} ambangDikerjakanJam={ambangDikerjakanJam} />
-                  {!isAdminMode && selectedWorkspaceJob.status_pekerjaan === 'dikerjakan' && (
+                  {!isAdminMode && selectedWorkspaceJob.status_pekerjaan === 'dikerjakan' &&
+                    selectedWorkspaceJob.bisa_dibagi_operator && (
                     <button
                       type="button"
                       onClick={() => setSelectedSplitJob(selectedWorkspaceJob)}

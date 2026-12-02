@@ -276,10 +276,19 @@ class JobBoardSerializer(serializers.ModelSerializer):
     # HPP SPK (produk terjual + bahan terpakai) -- hanya terisi bila viewset menaruh `hpp_map`
     # di context (GET /jobs/?hpp=1 oleh owner/manager/admin, lihat services/hpp_job.py).
     hpp = serializers.SerializerMethodField()
+    # Tombol "Bagi ke Operator Lain" di papan kerja hanya boleh tampil kalau
+    # insentif otomatis SPK ini qty/m2 (diprorata dengan benar saat split) atau
+    # tidak ada aturan insentif sama sekali -- flat/persen akan dobel kalau
+    # dibagi (lihat services/insentif_pekerjaan.bisa_dibagi_qty, 2026-11-28).
+    bisa_dibagi_operator = serializers.SerializerMethodField()
 
     class Meta:
         model = JobBoard
         fields = '__all__'
+
+    def get_bisa_dibagi_operator(self, obj):
+        from .services.insentif_pekerjaan import bisa_dibagi_qty
+        return bisa_dibagi_qty(obj)
 
     def get_hpp(self, obj):
         peta = self.context.get('hpp_map')

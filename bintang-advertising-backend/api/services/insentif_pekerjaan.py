@@ -136,6 +136,33 @@ def resinkron_qty(job):
     return job.insentif
 
 
+def bisa_dibagi_qty(job):
+    """SPK ini aman dibagi ke operator lain (services/split_job.py) kalau
+    aturan insentif otomatis yang match (kalau ada) basisnya qty/m2 --
+    resinkron_qty memprorata nominalnya dengan benar. Aturan flat/persen
+    (InsentifProduk) atau JenisInsentif umum apa pun TIDAK diprorata (lihat
+    resinkron_qty) -- job hasil split akan dapat insentif otomatis penuh lagi
+    di atas job asal, jadi dobel. Tidak ada aturan sama sekali juga aman
+    (tidak ada insentif otomatis yang bisa dobel). Dicek di backend supaya
+    jadi satu-satunya sumber kebenaran untuk tombol "Bagi" di frontend
+    maupun endpoint bagi-operator itu sendiri (2026-11-28)."""
+    if not job.tahap_id:
+        return True
+    divisi_id = job.tahap.divisi_id
+    product_id = _sumber_item(job)[0]
+    if product_id:
+        aturan = InsentifProduk.objects.filter(
+            product_id=product_id, divisi_id=divisi_id, aktif=True,
+        ).first()
+        if aturan is not None:
+            return aturan.cara_hitung in (InsentifProduk.CARA_QTY, InsentifProduk.CARA_M2)
+    unit_id = job.tahap.divisi.unit_bisnis_id
+    jenis_qs = JenisInsentif.objects.filter(aktif=True, divisi__id=divisi_id)
+    if unit_id:
+        jenis_qs = jenis_qs.filter(Q(unit_bisnis__isnull=True) | Q(unit_bisnis_id=unit_id))
+    return not jenis_qs.exists()
+
+
 @transaction.atomic
 def set_baris_manual(job, nominal, user=None):
     """Satu baris 'Insentif manual' (nominal 0 = hapus). Dipakai jalur lama

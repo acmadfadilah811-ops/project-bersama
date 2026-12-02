@@ -2434,7 +2434,12 @@ class ReportExportView(APIView):
         from openpyxl.utils import get_column_letter
 
         MONEY_FMT = '#,##0'
-        QTY_FMT = '#,##0.###'
+        # 'General' (bukan '#,##0.###') -- sebagian besar qty di laporan ini
+        # bilangan bulat; dengan pola desimal literal '.###' sebagian pembaca
+        # spreadsheet tetap menampilkan titik desimal menggantung walau tanpa
+        # digit di belakangnya (mis. "4." bukan "4"). 'General' menampilkan
+        # bulat polos dan pecahan (1.92, 5.25) tetap apa adanya. (2026-11-28)
+        QTY_FMT = 'General'
         thin = Side(style='thin', color='D0D7DE')
         border = Border(left=thin, right=thin, top=thin, bottom=thin)
         header_fill = PatternFill('solid', fgColor='1F2937')

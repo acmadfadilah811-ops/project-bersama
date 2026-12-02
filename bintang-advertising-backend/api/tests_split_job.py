@@ -14,6 +14,7 @@ from rest_framework.test import APITestCase
 
 from api.insentif_models import InsentifProduk
 from api.models import Divisi, JobBoard, Order, OrderItem, Product, TahapProses
+from api.services.insentif_pekerjaan import bisa_dibagi_qty
 from hr.models import Absensi
 
 User = get_user_model()
@@ -142,3 +143,55 @@ class BagiOperatorTests(APITestCase):
 
         total_insentif = sum(JobBoard.objects.filter(order_item=self.item).values_list('insentif', flat=True))
         self.assertEqual(total_insentif, 500 * 100)
+
+
+class BagiOperatorInsentifPersenTests(APITestCase):
+    """Regresi (2026-11-28): SPK dengan insentif otomatis flat/persen TIDAK
+    boleh dibagi ke operator lain -- resinkron_qty tidak memprorata baris
+    flat/persen (lihat docstring-nya), jadi job hasil split akan dapat
+    insentif otomatis penuh lagi di atas job asal (dobel). Tombol "Bagi" di
+    frontend disembunyikan lewat field bisa_dibagi_operator; endpoint
+    bagi-operator sendiri juga harus menolaknya (backend = sumber kebenaran)."""
+
+    def setUp(self):
+        self.divisi = Divisi.objects.create(nama='Editor ADV Split')
+        self.tahap = TahapProses.objects.create(nama='Tahap Edit Split', divisi=self.divisi, urutan=1)
+        self.operator1 = User.objects.create_user(
+            username='editor1_split', password='pw12345', role='staff', divisi=self.divisi,
+        )
+        self.operator2 = User.objects.create_user(
+            username='editor2_split', password='pw12345', role='staff', divisi=self.divisi,
+        )
+        Absensi.objects.create(staff=self.operator1, tanggal=timezone.localdate(), jam_masuk=timezone.now())
+        Absensi.objects.create(staff=self.operator2, tanggal=timezone.localdate(), jam_masuk=timezone.now())
+
+        order = Order.objects.create(id='ORD-SPLIT-PERSEN-1', nomor_wa='08133333333', nama='Pelanggan Split Persen')
+        self.product = Product.objects.create(nama='EDIT 50 Split')
+        self.item = OrderItem.objects.create(
+            order=order, jenis_produk='EDIT 50 Split', product=self.product, qty=50, harga_jual=1000000,
+        )
+        InsentifProduk.objects.create(
+            product=self.product, divisi=self.divisi, cara_hitung=InsentifProduk.CARA_PERSEN, persen=20,
+        )
+        self.job = JobBoard.objects.create(
+            order_item=self.item, tahap=self.tahap, pic_staff=self.operator1, status_pekerjaan='dikerjakan',
+            waktu_mulai=timezone.now(),
+        )
+
+    def test_bisa_dibagi_qty_false_untuk_aturan_persen(self):
+        self.assertFalse(bisa_dibagi_qty(self.job))
+
+    def test_endpoint_bagi_operator_menolak_spk_persen(self):
+        self.client.force_authenticate(user=self.operator1)
+        res = self.client.post(f'/api/jobs/{self.job.id}/bagi-operator/', {
+            'operator_id': self.operator2.id, 'qty': '20',
+        })
+        self.assertEqual(res.status_code, 400, res.data)
+        self.job.refresh_from_db()
+        self.assertIsNone(self.job.qty_dikerjakan)  # tidak berubah sama sekali
+
+    def test_serializer_bisa_dibagi_operator_false(self):
+        self.client.force_authenticate(user=self.operator1)
+        res = self.client.get(f'/api/jobs/{self.job.id}/')
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertFalse(res.data['bisa_dibagi_operator'])

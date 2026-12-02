@@ -1,7 +1,9 @@
 """Kontrak endpoint untuk laporan penjualan tambahan yang memakai data nyata."""
+import io
 from datetime import date
 from decimal import Decimal
 
+import openpyxl
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework import status
@@ -127,6 +129,23 @@ class SalesReportExtensionTests(APITestCase):
         export = self.client.get('/api/reports/loyalti-point/export/?format=xlsx')
         self.assertEqual(export.status_code, status.HTTP_200_OK)
         self.assertIn('spreadsheetml', export['Content-Type'])
+
+    def test_export_item_brand_kolom_qty_tidak_pakai_format_titik_menggantung(self):
+        """Regresi (2026-11-28): kolom tipe 'qty' (ReportExportView._write_xlsx)
+        sempat pakai number_format '#,##0.###' -- beberapa pembaca spreadsheet
+        menampilkan titik desimal menggantung untuk bilangan bulat (mis. "1."
+        bukan "1"). Harus 'General' (bulat tampil bersih, pecahan tetap apa
+        adanya)."""
+        export = self.client.get('/api/reports/item-brand/export/?format=xlsx')
+        self.assertEqual(export.status_code, status.HTTP_200_OK)
+        wb = openpyxl.load_workbook(io.BytesIO(export.content))
+        ws = wb.active
+        header = [c.value for c in ws[1]]
+        kolom_qty = [i for i, h in enumerate(header, start=1) if h and 'qty' in h.lower()]
+        self.assertTrue(kolom_qty, header)
+        self.assertGreater(ws.max_row, 1)  # ada baris data dari fixture POS
+        for ci in kolom_qty:
+            self.assertEqual(ws.cell(row=2, column=ci).number_format, 'General')
 
         due_sales = self.client.get('/api/reports/penjualan-hutang-jatuh-tempo/').data
         self.assertEqual(due_sales['rows'][0]['no_pesanan'], self.order.id)

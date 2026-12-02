@@ -43,6 +43,11 @@ def bagi_ke_operator(job, operator, qty_pindah, user):
         raise ValidationError({'error': "Hanya SPK yang sedang 'Dikerjakan' yang bisa dibagi ke operator lain."})
     if job.pic_staff_id != user.pk:
         raise ValidationError({'error': 'Hanya operator yang mengerjakan SPK ini yang bisa membaginya.'})
+    if not insentif_pekerjaan.bisa_dibagi_qty(job):
+        raise ValidationError({
+            'error': 'SPK ini tidak bisa dibagi ke operator lain -- insentif produk/divisinya dihitung '
+                     'flat/persen (bukan per qty/m2), jadi tidak bisa diprorata otomatis.',
+        })
     _operator_valid(job, operator, user)
 
     try:
