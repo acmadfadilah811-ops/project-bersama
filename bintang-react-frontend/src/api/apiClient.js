@@ -108,6 +108,13 @@ apiClient.interceptors.response.use(
 
         const newAccessToken = data.access;
         authSession.setAccessToken(newAccessToken);
+        // SIMPLE_JWT.ROTATE_REFRESH_TOKENS + BLACKLIST_AFTER_ROTATION aktif (core/settings.py)
+        // -- setiap refresh token cuma bisa dipakai SEKALI, dan backend mengirim refresh
+        // token BARU di tiap respons (`data.refresh`). Sebelumnya tidak pernah disimpan di
+        // sini, jadi refresh KEDUA (kira-kira 2x ACCESS_TOKEN_LIFETIME = ~2 jam setelah
+        // login) selalu dikirim pakai refresh token lama yang sudah diblacklist -> 401 ->
+        // logout paksa. Bug ditemukan dari laporan user "sering kekeluar tiba-tiba" (2026-12-02).
+        if (data.refresh) authSession.setRefreshToken(data.refresh);
 
         // Update header default untuk semua request berikutnya
         apiClient.defaults.headers.common['Authorization'] = `Bearer ${newAccessToken}`;

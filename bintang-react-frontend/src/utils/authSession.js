@@ -22,6 +22,10 @@ const authSession = {
     sessionStorage.setItem('access_token', accessToken);
   },
 
+  setRefreshToken(refreshToken) {
+    sessionStorage.setItem('refresh_token', refreshToken);
+  },
+
   setUser(user) {
     sessionStorage.setItem('user_data', JSON.stringify(user));
   },
