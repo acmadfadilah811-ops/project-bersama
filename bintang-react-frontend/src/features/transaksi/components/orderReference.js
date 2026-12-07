@@ -18,17 +18,25 @@ function rawOrderId(orderOrId) {
   return String(id ?? '').replace(/^ORD-/i, '');
 }
 
+/** Ambil 4 karakter unik terakhir dari id asli (ORD-YYYYMMDD-XXXX) --
+ * tanggalnya sudah tampil sendiri di kolom Tanggal, jadi tak perlu diulang. */
+function shortSuffix(raw) {
+  const parts = raw.split('-');
+  return parts[parts.length - 1] || raw;
+}
+
 export function formatOrderReference(orderOrId, category) {
   const raw = rawOrderId(orderOrId);
   if (!raw) return '';
   const code = CATEGORY_CODES[category] || 'ORDER';
-  return `ORD-${code}-${raw}`;
+  return `${code}-${shortSuffix(raw)}`;
 }
 
 export function normalizeOrderSearch(value) {
   const query = String(value ?? '').trim();
-  // Terima alias lama agar pencarian bookmark/nomor yang sudah terlanjur
-  // tersalin tetap menemukan order yang sama setelah format profesional aktif.
-  const match = query.match(/^ORD-(?:OPN|CMP|RTN|CNL|ORDER|PROSES|SELESAI|RETUR|BATAL)-(.+)$/i);
+  // Terima alias lama (penuh "ORD-...-...") maupun format ringkas saat ini
+  // ("CODE-XXXX") supaya nomor yang sudah terlanjur disalin/dibookmark tetap
+  // ditemukan -- cukup ambil segmen terakhir untuk dicocokkan via icontains.
+  const match = query.match(/^(?:ORD-)?(?:OPN|CMP|RTN|CNL|ORDER|PROSES|SELESAI|RETUR|BATAL)-(.+)$/i);
   return match ? match[1] : query;
 }
