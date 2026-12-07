@@ -1,7 +1,9 @@
 """Pencarian & riwayat pelanggan di form transaksi (2026-10-19)."""
+from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from .customer_models import Customer
@@ -53,6 +55,20 @@ class PelangganTransaksiTests(APITestCase):
         self.client.force_authenticate(self.staff)
         self.assertEqual(self.client.get('/api/customers/cari/', {'search': 'budi'}).status_code, 403)
         self.assertEqual(self.client.get('/api/customers/riwayat/', {'nomor_wa': '081234567890'}).status_code, 403)
+
+    def test_rincian_pelanggan_difilter_rentang_tanggal(self):
+        """Order bulan ini tetap dihitung, Order lama di luar rentang tidak ikut."""
+        lama = Order.objects.create(nomor_wa='6281234567890', nama='Budi Santoso', total_harga=Decimal('50000'))
+        Order.objects.filter(pk=lama.pk).update(waktu=timezone.now() - timedelta(days=60))
+        dari = (timezone.now() - timedelta(days=7)).date().isoformat()
+        res = self.client.get(f'/api/customers/{self.budi.id}/transactions/', {'dari': dari})
+        self.assertEqual(res.status_code, 200, res.content)
+        data = res.json()
+        self.assertEqual(data['ringkasan']['total_transaksi'], 1)
+        self.assertEqual(len(data['pesanan']), 1)
+
+        res_tanpa_filter = self.client.get(f'/api/customers/{self.budi.id}/transactions/')
+        self.assertEqual(res_tanpa_filter.json()['ringkasan']['total_transaksi'], 2)
 
 
 class DaftarPelangganServerTests(APITestCase):

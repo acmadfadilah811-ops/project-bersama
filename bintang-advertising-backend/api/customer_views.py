@@ -65,8 +65,13 @@ def varian_nomor(nomor):
     return sorted(hasil)
 
 
-def rekap_transaksi(nomor_list, cust=None):
-    """Ringkasan + rincian transaksi POS & Order untuk daftar nomor WA (Contact)."""
+def rekap_transaksi(nomor_list, cust=None, dari=None, sampai=None):
+    """Ringkasan + rincian transaksi POS & Order untuk daftar nomor WA (Contact).
+
+    `dari`/`sampai` (date, inklusif) membatasi rentang Total Transaksi, Nominal,
+    Lunas, dan Hutang di tab Pesanan/Pengembalian/Item -- tanpa rentang, seperti
+    sebelumnya (seluruh riwayat).
+    """
     from .models import Order
     from .pos_models import POSSale
 
@@ -78,7 +83,11 @@ def rekap_transaksi(nomor_list, cust=None):
     total_transaksi = 0
 
     pos = (POSSale.objects.filter(pelanggan__in=nomor_list)
-           .prefetch_related('items').order_by('-created_at')) if nomor_list else []
+           .prefetch_related('items').order_by('-created_at')) if nomor_list else POSSale.objects.none()
+    if dari:
+        pos = pos.filter(created_at__date__gte=dari)
+    if sampai:
+        pos = pos.filter(created_at__date__lte=sampai)
     for s in pos:
         tgl = s.created_at.date().isoformat() if s.created_at else ''
         tot, bayar = _f(s.total), _f(s.dibayar)
@@ -98,7 +107,11 @@ def rekap_transaksi(nomor_list, cust=None):
                           'qty': _f(it.qty), 'harga': _f(it.harga_snapshot), 'total': _f(it.subtotal)})
 
     orders = (Order.objects.filter(nomor_wa__in=nomor_list)
-              .prefetch_related('items__product').order_by('-waktu')) if nomor_list else []
+              .prefetch_related('items__product').order_by('-waktu')) if nomor_list else Order.objects.none()
+    if dari:
+        orders = orders.filter(waktu__date__gte=dari)
+    if sampai:
+        orders = orders.filter(waktu__date__lte=sampai)
     for o in orders:
         tgl = o.waktu.date().isoformat() if o.waktu else ''
         tot, sisa = _f(o.total_harga), _f(o.sisa_tagihan)
@@ -314,7 +327,9 @@ class CustomerViewSet(ToggleStatusMixin, viewsets.ModelViewSet):
         if cust.handphone:
             contact_q |= Q(nomor_wa__in=varian_nomor(cust.handphone))
         contacts = list(Contact.objects.filter(contact_q).values_list('nomor_wa', flat=True))
-        return Response(rekap_transaksi(contacts, cust))
+        dari = parse_date(request.query_params.get('dari') or '')
+        sampai = parse_date(request.query_params.get('sampai') or '')
+        return Response(rekap_transaksi(contacts, cust, dari=dari, sampai=sampai))
 
     @action(detail=False, methods=['get'], url_path='cari')
     def cari(self, request):
@@ -597,6 +612,36 @@ class SupplierViewSet(ToggleStatusMixin, viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(dibuat_oleh=self.request.user)
+
+    @action(detail=True, methods=['get'], url_path='produk')
+    def produk(self, request, pk=None):
+        """Produk yang pernah dibeli dari supplier ini (tab Produk di Rincian Supplier).
+
+        Diagregasi dari PurchaseItem via Purchase.supplier_ref, bukan dari field
+        teks Purchase.supplier -- supaya hanya pembelian yang benar-benar
+        ditautkan ke master Supplier ini yang terhitung.
+        """
+        from .product_models import PurchaseItem
+
+        supplier = self.get_object()
+        items = (
+            PurchaseItem.objects
+            .filter(purchase__supplier_ref=supplier)
+            .exclude(purchase__status='batal')
+            .select_related('product', 'purchase')
+            .order_by('purchase__tanggal')
+        )
+        agregat = {}
+        for it in items:
+            agregat[it.product_id] = {
+                'product_id': it.product_id,
+                'nama': it.product.nama,
+                'total_qty': (agregat.get(it.product_id, {}).get('total_qty') or 0) + float(it.qty),
+                'harga_beli_terakhir': float(it.harga_beli),
+                'pembelian_terakhir': it.purchase.tanggal.isoformat() if it.purchase.tanggal else '',
+            }
+        hasil = sorted(agregat.values(), key=lambda r: r['pembelian_terakhir'], reverse=True)
+        return Response(hasil)
 
     @action(detail=False, methods=['post'], url_path='import-csv', parser_classes=[MultiPartParser])
     def import_csv(self, request):

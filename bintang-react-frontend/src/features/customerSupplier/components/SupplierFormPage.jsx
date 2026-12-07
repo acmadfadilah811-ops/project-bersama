@@ -35,7 +35,10 @@ export default function SupplierFormPage({ supplier, onSave, onCancel, saving })
     provinsi: '',
     kota: '',
     kode_pos: '',
-    alamat: ''
+    alamat: '',
+    nama_bank: '',
+    nomor_rekening: '',
+    nama_pemilik_rekening: ''
   });
 
   useEffect(() => {
@@ -50,7 +53,10 @@ export default function SupplierFormPage({ supplier, onSave, onCancel, saving })
         provinsi: supplier.provinsi || '',
         kota: supplier.kota || '',
         kode_pos: supplier.kode_pos || '',
-        alamat: supplier.alamat || ''
+        alamat: supplier.alamat || '',
+        nama_bank: supplier.nama_bank || '',
+        nomor_rekening: supplier.nomor_rekening || '',
+        nama_pemilik_rekening: supplier.nama_pemilik_rekening || ''
       });
       setPhotoFile(null);
       setPhotoPreviewUrl(supplier.foto || '');
@@ -65,7 +71,10 @@ export default function SupplierFormPage({ supplier, onSave, onCancel, saving })
         provinsi: '',
         kota: '',
         kode_pos: '',
-        alamat: ''
+        alamat: '',
+        nama_bank: '',
+        nomor_rekening: '',
+        nama_pemilik_rekening: ''
       });
       setPhotoFile(null);
       setPhotoPreviewUrl('');
@@ -238,6 +247,42 @@ export default function SupplierFormPage({ supplier, onSave, onCancel, saving })
                 onChange={e => setForm(p => ({ ...p, catatan: e.target.value }))}
                 placeholder="Masukkan Catatan"
                 style={textareaStyle}
+              />
+            </div>
+          </div>
+
+          <h3 style={{ ...sectionTitleStyle, marginTop: '24px' }}>Rekening Pembayaran</h3>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div>
+              <label style={labelStyle}>Nama Bank</label>
+              <input
+                type="text"
+                value={form.nama_bank}
+                onChange={e => setForm(p => ({ ...p, nama_bank: e.target.value }))}
+                placeholder="Contoh: BCA"
+                style={inputStyle}
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle}>Nomor Rekening</label>
+              <input
+                type="text"
+                value={form.nomor_rekening}
+                onChange={e => setForm(p => ({ ...p, nomor_rekening: e.target.value }))}
+                placeholder="Masukkan nomor rekening"
+                style={inputStyle}
+              />
+            </div>
+
+            <div>
+              <label style={labelStyle}>Nama Pemilik Rekening</label>
+              <input
+                type="text"
+                value={form.nama_pemilik_rekening}
+                onChange={e => setForm(p => ({ ...p, nama_pemilik_rekening: e.target.value }))}
+                placeholder="Masukkan nama pemilik rekening"
+                style={inputStyle}
               />
             </div>
           </div>

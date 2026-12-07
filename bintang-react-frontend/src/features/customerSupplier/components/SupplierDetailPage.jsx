@@ -1,8 +1,28 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Edit2, ArrowLeft, Trash2 } from 'lucide-react';
+import apiClient from '../../../api/apiClient';
+import { formatDisplayDate } from '../../../utils/date';
 
 export default function SupplierDetailPage({ supplier, onEdit, onDelete, onBack }) {
   const [activeSubTab, setActiveSubTab] = useState('profil'); // 'profil', 'produk'
+  const [produk, setProduk] = useState(null);
+  const [loadingProduk, setLoadingProduk] = useState(false);
+
+  const fetchProduk = useCallback(async () => {
+    setLoadingProduk(true);
+    try {
+      const res = await apiClient.get(`/suppliers/${supplier.id}/produk/`);
+      setProduk(res.data);
+    } catch {
+      setProduk([]);
+    } finally {
+      setLoadingProduk(false);
+    }
+  }, [supplier.id]);
+
+  useEffect(() => {
+    if (activeSubTab === 'produk' && produk === null) fetchProduk();
+  }, [activeSubTab, produk, fetchProduk]);
 
   const subTabStyle = (tabId) => ({
     padding: '12px 24px',
@@ -129,7 +149,7 @@ export default function SupplierDetailPage({ supplier, onEdit, onDelete, onBack 
           </div>
 
           {/* Profil Columns Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '24px', marginBottom: '40px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '24px', marginBottom: '40px' }}>
             
             {/* Column 1: Rincian Supplier */}
             <div style={cardStyle}>
@@ -145,6 +165,23 @@ export default function SupplierDetailPage({ supplier, onEdit, onDelete, onBack 
               <div>
                 <span style={detailLabelStyle}>Email</span>
                 <span style={detailValueStyle}>{supplier.email || '-'}</span>
+              </div>
+            </div>
+
+            {/* Column: Rekening Pembayaran */}
+            <div style={cardStyle}>
+              <h3 style={sectionTitleStyle}>Rekening Pembayaran</h3>
+              <div>
+                <span style={detailLabelStyle}>Bank</span>
+                <span style={detailValueStyle}>{supplier.nama_bank || '-'}</span>
+              </div>
+              <div>
+                <span style={detailLabelStyle}>Nomor Rekening</span>
+                <span style={detailValueStyle}>{supplier.nomor_rekening || '-'}</span>
+              </div>
+              <div>
+                <span style={detailLabelStyle}>Nama Pemilik</span>
+                <span style={detailValueStyle}>{supplier.nama_pemilik_rekening || '-'}</span>
               </div>
             </div>
 
@@ -244,9 +281,40 @@ export default function SupplierDetailPage({ supplier, onEdit, onDelete, onBack 
       )}
 
       {activeSubTab === 'produk' && (
-        <div style={{ padding: '40px 20px', textAlign: 'center', color: '#64748b', fontSize: '13px', border: '1px dashed #e2e8f0', borderRadius: '12px' }}>
-          Belum ada produk terhubung untuk pemasok ini.
-        </div>
+        loadingProduk ? (
+          <div style={{ padding: '40px 20px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+            Memuat...
+          </div>
+        ) : !produk || produk.length === 0 ? (
+          <div style={{ padding: '40px 20px', textAlign: 'center', color: '#64748b', fontSize: '13px', border: '1px dashed #e2e8f0', borderRadius: '12px' }}>
+            Belum ada produk terhubung untuk pemasok ini.
+          </div>
+        ) : (
+          <div style={{ border: '1px solid #e2e8f0', borderRadius: '8px', overflow: 'hidden' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+              <thead>
+                <tr style={{ background: '#f8fafc', textAlign: 'left' }}>
+                  <th style={{ padding: '10px 14px', color: '#64748b', fontWeight: 'bold', fontSize: '11px', textTransform: 'uppercase' }}>Produk</th>
+                  <th style={{ padding: '10px 14px', color: '#64748b', fontWeight: 'bold', fontSize: '11px', textTransform: 'uppercase', textAlign: 'right' }}>Total Qty Dibeli</th>
+                  <th style={{ padding: '10px 14px', color: '#64748b', fontWeight: 'bold', fontSize: '11px', textTransform: 'uppercase', textAlign: 'right' }}>Harga Beli Terakhir</th>
+                  <th style={{ padding: '10px 14px', color: '#64748b', fontWeight: 'bold', fontSize: '11px', textTransform: 'uppercase' }}>Pembelian Terakhir</th>
+                </tr>
+              </thead>
+              <tbody>
+                {produk.map((p) => (
+                  <tr key={p.product_id} style={{ borderTop: '1px solid #f1f5f9' }}>
+                    <td style={{ padding: '10px 14px', color: '#1e293b', fontWeight: '500' }}>{p.nama}</td>
+                    <td style={{ padding: '10px 14px', color: '#1e293b', textAlign: 'right' }}>{p.total_qty}</td>
+                    <td style={{ padding: '10px 14px', color: '#1e293b', textAlign: 'right' }}>
+                      {p.harga_beli_terakhir.toLocaleString('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 })}
+                    </td>
+                    <td style={{ padding: '10px 14px', color: '#1e293b' }}>{formatDisplayDate(p.pembelian_terakhir)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
       )}
     </div>
   );

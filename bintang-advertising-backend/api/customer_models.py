@@ -204,6 +204,9 @@ class Supplier(models.Model):
     jatuh_tempo_hari = models.PositiveIntegerField(
         null=True, blank=True, help_text='Jatuh tempo pembayaran hutang ke supplier ini, dalam hari.',
     )
+    nama_bank = models.CharField(max_length=100, blank=True, default='')
+    nomor_rekening = models.CharField(max_length=50, blank=True, default='')
+    nama_pemilik_rekening = models.CharField(max_length=255, blank=True, default='')
     dibuat_oleh = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='suppliers')
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)

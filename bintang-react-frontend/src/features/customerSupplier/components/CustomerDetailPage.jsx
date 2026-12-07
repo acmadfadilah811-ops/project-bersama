@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import * as XLSX from 'xlsx';
 import {
   ArrowLeft, Wallet, Award, Plus, Edit2, ShoppingCart,
   FileText, Download, Search, ChevronDown, ChevronUp,
@@ -44,18 +46,24 @@ export default function CustomerDetailPage({
   customer, notes = [], onBack, onEdit, onAddNote, onEditNote, onDownloadNotes,
 }) {
   const c = customer;
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('pesanan');
   const [showMore, setShowMore] = useState(false);
   const [tx, setTx] = useState(null);
   const [loadingTx, setLoadingTx] = useState(true);
   const [noteQuery, setNoteQuery] = useState('');
   const [showDownload, setShowDownload] = useState(false);
+  const [dari, setDari] = useState('');
+  const [sampai, setSampai] = useState('');
   const downloadRef = useRef(null);
 
   const fetchTx = useCallback(async () => {
     setLoadingTx(true);
     try {
-      const res = await apiClient.get(`/customers/${c.id}/transactions/`);
+      const params = {};
+      if (dari) params.dari = dari;
+      if (sampai) params.sampai = sampai;
+      const res = await apiClient.get(`/customers/${c.id}/transactions/`, { params });
       setTx(res.data);
     } catch (err) {
       console.error('[CustomerDetailPage] gagal memuat transaksi:', err);
@@ -63,9 +71,22 @@ export default function CustomerDetailPage({
     } finally {
       setLoadingTx(false);
     }
-  }, [c.id]);
+  }, [c.id, dari, sampai]);
 
   useEffect(() => { fetchTx(); }, [fetchTx]);
+
+  const bukaPesanan = (row) => {
+    if (row.sumber === 'Order') {
+      navigate('/transaksi/penjualan', { state: { openOrderId: Number(row.no_pesanan) } });
+    }
+  };
+
+  const exportExcel = (rows, nama) => {
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, nama);
+    XLSX.writeFile(wb, `${nama}-${c.nama}-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
 
   useEffect(() => {
     const onClick = (e) => { if (downloadRef.current && !downloadRef.current.contains(e.target)) setShowDownload(false); };
@@ -227,6 +248,38 @@ export default function CustomerDetailPage({
 
         {/* Tabs transaksi */}
         <div>
+          {/* Filter rentang tanggal -- membatasi Total Transaksi/Nominal/Lunas/Hutang
+              di atas serta isi tab Pesanan/Pengembalian/Item. */}
+          <div className="flex flex-wrap items-end gap-2 mb-3 bg-white border border-slate-200 rounded-xl p-3">
+            <div>
+              <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Dari</label>
+              <input
+                type="date"
+                value={dari}
+                onChange={(e) => setDari(e.target.value)}
+                className="text-xs font-semibold border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-100"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Sampai</label>
+              <input
+                type="date"
+                value={sampai}
+                onChange={(e) => setSampai(e.target.value)}
+                className="text-xs font-semibold border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-100"
+              />
+            </div>
+            {(dari || sampai) && (
+              <button
+                type="button"
+                onClick={() => { setDari(''); setSampai(''); }}
+                className="text-xs font-semibold text-blue-600 hover:text-blue-800 px-2 py-1.5 cursor-pointer"
+              >
+                Reset
+              </button>
+            )}
+          </div>
+
           <div className="flex gap-1 border-b border-slate-200 overflow-x-auto">
             {TX_TABS.map((t) => {
               const jml = t.id === 'pesanan' ? tx?.pesanan?.length
@@ -254,6 +307,8 @@ export default function CustomerDetailPage({
                 loading={loadingTx}
                 rows={tx?.pesanan || []}
                 emptyText="Tidak ada pesanan"
+                onRowClick={bukaPesanan}
+                onExport={() => exportExcel(tx?.pesanan || [], 'pesanan')}
                 columns={[
                   { key: 'no_pesanan', label: 'No. Pesanan' },
                   { key: 'tanggal', label: 'Tanggal' },
@@ -270,6 +325,8 @@ export default function CustomerDetailPage({
                 loading={loadingTx}
                 rows={tx?.pengembalian || []}
                 emptyText="Tidak ada pengembalian"
+                onRowClick={bukaPesanan}
+                onExport={() => exportExcel(tx?.pengembalian || [], 'pengembalian')}
                 columns={[
                   { key: 'no_pesanan', label: 'No. Pesanan' },
                   { key: 'tanggal', label: 'Tanggal' },
@@ -284,6 +341,7 @@ export default function CustomerDetailPage({
                 loading={loadingTx}
                 rows={tx?.item || []}
                 emptyText="Tidak ada item"
+                onExport={() => exportExcel(tx?.item || [], 'item')}
                 columns={[
                   { key: 'no_pesanan', label: 'No. Pesanan' },
                   { key: 'tanggal', label: 'Tanggal' },
@@ -391,14 +449,26 @@ export default function CustomerDetailPage({
 }
 
 /** Tabel transaksi generik dengan status loading & empty state. */
-function TxTable({ loading, rows, columns, emptyText }) {
+function TxTable({ loading, rows, columns, emptyText, onRowClick, onExport }) {
   const fmtVal = (col, val) => {
     if (col.money) return formatCurrency(val);
     if (col.key === 'tanggal') return formatDisplayDate(val);
     return val ?? '-';
   };
+  const bisaDiklik = (row) => Boolean(onRowClick) && row.sumber === 'Order';
   return (
     <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+      {onExport && rows.length > 0 && (
+        <div className="flex justify-end px-4 pt-3">
+          <button
+            type="button"
+            onClick={onExport}
+            className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-semibold rounded-lg cursor-pointer"
+          >
+            <Download size={13} /> Excel (.xlsx)
+          </button>
+        </div>
+      )}
       {loading ? (
         <div className="py-12 flex items-center justify-center">
           <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600" />
@@ -417,9 +487,16 @@ function TxTable({ loading, rows, columns, emptyText }) {
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs font-semibold text-slate-700">
               {rows.map((row, i) => (
-                <tr key={i} className="hover:bg-slate-50/50">
+                <tr
+                  key={i}
+                  onClick={bisaDiklik(row) ? () => onRowClick(row) : undefined}
+                  className={`hover:bg-slate-50/50 ${bisaDiklik(row) ? 'cursor-pointer' : ''}`}
+                >
                   {columns.map((col) => (
-                    <td key={col.key} className={`px-4 py-3 whitespace-nowrap ${col.align === 'right' ? 'text-right' : ''} ${col.key === 'status' ? 'capitalize' : ''}`}>
+                    <td
+                      key={col.key}
+                      className={`px-4 py-3 whitespace-nowrap ${col.align === 'right' ? 'text-right' : ''} ${col.key === 'status' ? 'capitalize' : ''} ${col.key === 'no_pesanan' && bisaDiklik(row) ? 'text-blue-600 font-bold' : ''}`}
+                    >
                       {fmtVal(col, row[col.key])}
                     </td>
                   ))}
