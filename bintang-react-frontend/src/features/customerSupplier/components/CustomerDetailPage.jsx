@@ -78,6 +78,8 @@ export default function CustomerDetailPage({
   const bukaPesanan = (row) => {
     if (row.sumber === 'Order') {
       navigate('/transaksi/penjualan', { state: { openOrderId: Number(row.no_pesanan) } });
+    } else if (row.sumber === 'POS') {
+      navigate('/kasir/riwayat', { state: { openSaleNomor: row.no_pesanan } });
     }
   };
 
@@ -455,7 +457,7 @@ function TxTable({ loading, rows, columns, emptyText, onRowClick, onExport }) {
     if (col.key === 'tanggal') return formatDisplayDate(val);
     return val ?? '-';
   };
-  const bisaDiklik = (row) => Boolean(onRowClick) && row.sumber === 'Order';
+  const bisaDiklik = (row) => Boolean(onRowClick) && (row.sumber === 'Order' || row.sumber === 'POS');
   return (
     <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
       {onExport && rows.length > 0 && (

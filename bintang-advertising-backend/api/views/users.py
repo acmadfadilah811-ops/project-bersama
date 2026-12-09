@@ -26,7 +26,7 @@ class CustomUserViewSet(viewsets.ModelViewSet):
     serializer_class = CustomUserSerializer
     
     def get_permissions(self):
-        if self.action == 'me':
+        if self.action in ('me', 'opsi_staff'):
             return [IsAuthenticated()]
         return [IsAuthenticated(), IsOwnerManagerAdminOrSupervisorReadOnly()]
 
@@ -59,6 +59,29 @@ class CustomUserViewSet(viewsets.ModelViewSet):
     def destroy(self, request, *args, **kwargs):
         denied = self._guard_role_change(request, self.get_object())
         return denied or super().destroy(request, *args, **kwargs)
+
+    @action(detail=False, methods=['get'], url_path='opsi-staff')
+    def opsi_staff(self, request):
+        """Daftar staff ringkas (id + nama saja) untuk dropdown pemilihan
+        staff di luar direktori HR -- dipakai form Kas Masuk/Keluar
+        (TambahTransaksiModal, Pendapatan/Pengeluaran). /users/ biasa
+        (IsOwnerManagerAdminOrSupervisorReadOnly) sengaja menolak kasir/
+        admin_finance/spv_finance karena membawa data HR lengkap (no_hp,
+        alamat, kontrak, BPJS, dst) -- tapi form itu cuma butuh nama untuk
+        dipilih, jadi dropdown-nya selalu kosong untuk role itu (dilaporkan
+        2026-12-09). Endpoint ini sengaja TIDAK memakai CustomUserSerializer
+        supaya data HR tidak ikut terbawa ke role yang tidak berhak."""
+        role = getattr(request.user, 'role', '')
+        if role not in (
+            'owner', 'manager', 'admin', 'kasir', 'admin_finance', 'spv_finance', 'spv', 'kordiv',
+        ):
+            return Response([], status=status.HTTP_403_FORBIDDEN)
+        qs = CustomUser.objects.filter(is_active=True, diarsipkan=False).order_by('username')
+        data = [
+            {'id': u.id, 'username': u.username, 'nama_lengkap': u.get_full_name() or u.username}
+            for u in qs
+        ]
+        return Response(data)
 
     @action(detail=True, methods=['post'], url_path='arsip')
     def arsip(self, request, pk=None):

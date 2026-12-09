@@ -35,7 +35,7 @@ export default function TambahTransaksiModal({ mode = 'pengeluaran', currentUser
       try {
         const [tRes, uRes] = await Promise.all([
           apiClient.get(`/cash-transaction-types/?tipe=${mode}`),
-          apiClient.get('/users/'),
+          apiClient.get('/users/opsi-staff/'),
         ]);
         setTipeOptions(tRes.data.results || tRes.data || []);
         setStaffOptions(uRes.data.results || uRes.data || []);
@@ -139,7 +139,7 @@ export default function TambahTransaksiModal({ mode = 'pengeluaran', currentUser
               >
                 <option value="">Pilih salah satu</option>
                 {staffOptions.map((u) => (
-                  <option key={u.id} value={u.id}>{u.username}</option>
+                  <option key={u.id} value={u.id}>{u.nama_lengkap}</option>
                 ))}
               </select>
             </div>

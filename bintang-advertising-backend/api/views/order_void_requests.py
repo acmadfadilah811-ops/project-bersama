@@ -11,20 +11,26 @@ from ..services.order_void_otp import (
     VoidOtpError, setujui_permintaan_void, tolak_permintaan_void,
 )
 
+# Disamakan dengan ROLE_FINAL_APPROVER di pos_void_requests.py (2026-12-09) --
+# sebelumnya cuma owner/manager, padahal void POS sudah sejak 2026-09-23
+# mengizinkan SPV/SPV Finance menyetujui ("salah satu tugas SPV Finance itu
+# void pesanan"). Order void ketinggalan diselaraskan.
+ROLE_FINAL_APPROVER = ('owner', 'manager', 'spv', 'spv_finance')
+
 
 class OrderVoidRequestViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    GET  /api/order-void-requests/               — owner/manager: semua permintaan
+    GET  /api/order-void-requests/               — owner/manager/spv/spv_finance: semua permintaan
                                                      (filter ?status=pending&order=<id>)
                                                    — role lain: hanya permintaan miliknya sendiri
-    POST /api/order-void-requests/{id}/setujui/     (owner/manager saja)
-    POST /api/order-void-requests/{id}/tolak/       (owner/manager saja)
+    POST /api/order-void-requests/{id}/setujui/     (owner/manager/spv/spv_finance)
+    POST /api/order-void-requests/{id}/tolak/       (owner/manager/spv/spv_finance)
 
-    Dipakai dua sisi: Owner Dashboard (list + setujui/tolak permintaan
+    Dipakai dua sisi: Dashboard approval (list + setujui/tolak permintaan
     pending) dan panel void kasir (polling status permintaan miliknya
     sendiri sampai disetujui). Lihat api/services/order_void_otp.py untuk
     alur lengkapnya (instruksi user 2026-08-14: kasir tidak boleh
-    membatalkan order tanpa persetujuan OTP owner).
+    membatalkan order tanpa persetujuan OTP approver).
     """
     serializer_class = OrderVoidRequestSerializer
     permission_classes = [IsAuthenticated]
@@ -36,7 +42,7 @@ class OrderVoidRequestViewSet(viewsets.ReadOnlyModelViewSet):
             .order_by('-dibuat_pada')
         )
         user = self.request.user
-        if getattr(user, 'role', '') not in ('owner', 'manager'):
+        if getattr(user, 'role', '') not in ROLE_FINAL_APPROVER:
             qs = qs.filter(diminta_oleh=user)
         order_id = self.request.query_params.get('order')
         if order_id:
@@ -47,8 +53,8 @@ class OrderVoidRequestViewSet(viewsets.ReadOnlyModelViewSet):
         return qs
 
     def _ensure_approver(self):
-        if getattr(self.request.user, 'role', '') not in ('owner', 'manager'):
-            raise PermissionDenied('Hanya Owner atau Manager yang dapat menyetujui/menolak permintaan void.')
+        if getattr(self.request.user, 'role', '') not in ROLE_FINAL_APPROVER:
+            raise PermissionDenied('Hanya Owner, Manager, SPV, atau SPV Finance yang dapat menyetujui/menolak permintaan void.')
 
     @action(detail=True, methods=['post'])
     @transaction.atomic

@@ -3,17 +3,19 @@ import { ShieldAlert, Check, X } from 'lucide-react';
 import apiClient from '../../../api/apiClient';
 
 /**
- * Antrean persetujuan void request POS -- dipakai Owner/Manager/SPV/SPV
- * Finance (semua role di ROLE_FINAL_APPROVER, lihat
- * api/views/pos_void_requests.py). Diekstrak dari KordivSpvTeamBoard.jsx
- * 2026-09-23: tahap Kordiv dihapus dari alur void (instruksi user "void
- * request langsung ke SPV Finance saja"), jadi komponen ini sekarang cuma
- * 1 tahap -- dipakai di KordivSpvTeamBoard (untuk role spv) dan
- * SpvFinanceBoard (untuk role spv_finance).
+ * Antrean persetujuan void request POS + Pesanan (Order) -- dipakai
+ * Owner/Manager/SPV/SPV Finance (ROLE_FINAL_APPROVER, lihat
+ * api/views/pos_void_requests.py & order_void_requests.py). Diekstrak dari
+ * KordivSpvTeamBoard.jsx 2026-09-23: tahap Kordiv dihapus dari alur void POS
+ * ("void request langsung ke SPV Finance saja") -- dipakai di
+ * KordivSpvTeamBoard (role spv) dan SpvFinanceBoard (role spv_finance).
  *
- * Ikut menarik status 'menunggu_spv' (bukan cuma 'pending') supaya
- * permintaan lama dari sebelum tahap Kordiv dihapus tidak nyangkut tanpa
- * pernah terlihat siapa pun.
+ * Order void SEBELUMNYA tidak pernah ditarik ke sini sama sekali (hanya POS)
+ * -- SPV Finance baru diizinkan backend (2026-12-09) menyetujui void Pesanan
+ * (OrderVoidRequestViewSet), tapi tanpa ini antreannya tidak pernah
+ * kelihatan di layar mereka. Ikut menarik status 'menunggu_spv' untuk POS
+ * (bukan cuma 'pending') supaya permintaan lama dari sebelum tahap Kordiv
+ * dihapus tidak nyangkut tanpa pernah terlihat siapa pun.
  */
 export default function VoidRequestQueue() {
   const [voidQueue, setVoidQueue] = useState([]);
@@ -26,10 +28,17 @@ export default function VoidRequestQueue() {
   const fetchQueue = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await apiClient.get('/pos-void-requests/', {
-        params: { status: 'pending,menunggu_spv' },
-      });
-      setVoidQueue(Array.isArray(res.data) ? res.data : res.data?.results || []);
+      const [resOrder, resPos] = await Promise.all([
+        apiClient.get('/order-void-requests/', { params: { status: 'pending' } }),
+        apiClient.get('/pos-void-requests/', { params: { status: 'pending,menunggu_spv' } }),
+      ]);
+      const orderList = (Array.isArray(resOrder.data) ? resOrder.data : resOrder.data?.results || [])
+        .map((r) => ({ ...r, _tipe: 'order' }));
+      const posList = (Array.isArray(resPos.data) ? resPos.data : resPos.data?.results || [])
+        .map((r) => ({ ...r, _tipe: 'pos' }));
+      setVoidQueue(
+        [...orderList, ...posList].sort((a, b) => new Date(b.dibuat_pada) - new Date(a.dibuat_pada)),
+      );
       setError(null);
     } catch (err) {
       console.error('Gagal memuat antrean void request:', err);
@@ -43,10 +52,12 @@ export default function VoidRequestQueue() {
     fetchQueue();
   }, [fetchQueue]);
 
+  const endpointFor = (req) => (req._tipe === 'order' ? '/order-void-requests/' : '/pos-void-requests/');
+
   const handleApprove = async (req) => {
     setVoidActionLoading(req.id);
     try {
-      const res = await apiClient.post(`/pos-void-requests/${req.id}/setujui/`);
+      const res = await apiClient.post(`${endpointFor(req)}${req.id}/setujui/`);
       if (res.data.otp_code) {
         alert(`Disetujui. Kode OTP: ${res.data.otp_code} (berlaku 15 menit, otomatis terisi di layar kasir).`);
       }
@@ -62,7 +73,7 @@ export default function VoidRequestQueue() {
     if (!rejectReason.trim()) return;
     setVoidActionLoading(req.id);
     try {
-      await apiClient.post(`/pos-void-requests/${req.id}/tolak/`, {
+      await apiClient.post(`${endpointFor(req)}${req.id}/tolak/`, {
         alasan_tolak: rejectReason.trim(),
       });
       setRejectingId(null);
@@ -99,7 +110,7 @@ export default function VoidRequestQueue() {
           <ShieldAlert size={14} className="text-amber-700" />
           <div>
             <h2 className="text-xs font-bold text-slate-900">Antrean Void Request</h2>
-            <p className="text-[10px] text-slate-500">Persetujuan pembatalan transaksi POS</p>
+            <p className="text-[10px] text-slate-500">Persetujuan pembatalan transaksi POS &amp; Pesanan</p>
           </div>
         </div>
         <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
@@ -114,7 +125,12 @@ export default function VoidRequestQueue() {
             <div key={req.id} className="bg-white rounded-lg border border-slate-200 p-2.5 space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="font-mono text-xs font-bold text-indigo-700">{req.sale_nomor}</span>
+                  <span className="font-mono text-xs font-bold text-indigo-700">
+                    {req._tipe === 'order' ? req.order_nama : req.sale_nomor}
+                  </span>
+                  <span className="ml-1.5 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-slate-100 text-slate-500">
+                    {req._tipe === 'order' ? 'Pesanan' : 'POS'}
+                  </span>
                   <p className="text-[11px] text-slate-700 mt-0.5">
                     Pemohon: <strong>{req.diminta_oleh_nama || '-'}</strong>
                   </p>

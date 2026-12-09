@@ -73,6 +73,26 @@ class OrderVoidOtpTests(APITestCase):
         self.assertTrue(void_request.otp_code)
         self.assertIsNotNone(void_request.kadaluarsa_pada)
 
+    def test_spv_finance_bisa_menyetujui_dan_menolak(self):
+        """SPV Finance ditambahkan sebagai approver 2026-12-09 -- diselaraskan
+        dengan void POS (pos_void_requests.py) yang sejak 2026-09-23 sudah
+        mengizinkan SPV/SPV Finance, Order void ketinggalan."""
+        spv_finance = User.objects.create_user(username='spv_finance_void_otp', password='secret', role='spv_finance')
+        void_request = OrderVoidRequest.objects.create(order=self.order, diminta_oleh=self.kasir, alasan='alasan')
+        self.client.force_authenticate(spv_finance)
+
+        response = self.client.post(f'/api/order-void-requests/{void_request.id}/setujui/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['status'], 'disetujui')
+
+        order2 = Order.objects.create(nama='Pelanggan Void OTP 2', nomor_wa='081234567891', sumber='pos')
+        void_request2 = OrderVoidRequest.objects.create(order=order2, diminta_oleh=self.kasir, alasan='alasan2')
+        response = self.client.post(
+            f'/api/order-void-requests/{void_request2.id}/tolak/', {'alasan_tolak': 'tidak valid'},
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data['status'], 'ditolak')
+
     def test_kasir_tidak_bisa_menyetujui_permintaan_sendiri(self):
         void_request = OrderVoidRequest.objects.create(order=self.order, diminta_oleh=self.kasir, alasan='alasan')
         self.client.force_authenticate(self.kasir)

@@ -3,11 +3,29 @@ import { Calendar, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import dayjs from 'dayjs';
 import apiClient from '../../../api/apiClient';
 import { notify, notifyApiError } from '../../../utils/notify';
+import RincianMutasiAkun from './RincianMutasiAkun';
 
 // Batasi rentang tahun -- Tahun Awal/Tahun Akhir jauh (mis. 2020-2029) berarti
 // 10 request paralel ke /accounting/reports/income-statement/ sekaligus.
 // 8 kolom (8 tahun quarter yang sama) sudah cukup lebar untuk dibaca di tabel.
 const MAX_YEAR_SPAN = 8;
+
+// Nilai per kolom akun -- bisa diklik (drill-down ke Rincian Mutasi Akun
+// periode kolom itu) kalau baris punya `id` akun & nilainya tidak nol.
+function AccountCellValue({ item, v, column, formatRupiah, onViewAccount }) {
+  if (item.id && Number(v) !== 0) {
+    return (
+      <button
+        type="button"
+        onClick={() => onViewAccount(item.id, column)}
+        className="font-semibold text-[#0088E8] hover:underline cursor-pointer"
+      >
+        {formatRupiah(v)}
+      </button>
+    );
+  }
+  return <span>{formatRupiah(v)}</span>;
+}
 
 export default function LabaRugiMultiPeriode() {
   // --- STATE TANGGAL & QUARTER ---
@@ -23,6 +41,20 @@ export default function LabaRugiMultiPeriode() {
   // --- STATE DATA & LOADING ---
   const [loading, setLoading] = useState(false);
   const [reportData, setReportData] = useState(null); // 1 entry per kolom (bulan atau tahun)
+
+  // --- STATE DRILL-DOWN: klik nominal akun per kolom -> Rincian Mutasi Akun
+  // (2026-12-09) -- disamakan dengan LabaRugiSatuPeriode.jsx yang sudah ada,
+  // sebelumnya Multi Periode tidak punya drill-down sama sekali.
+  const [viewingAccountId, setViewingAccountId] = useState(null);
+  const [viewingPeriod, setViewingPeriod] = useState(null); // { from, to } kolom yang diklik
+  const [allAccounts, setAllAccounts] = useState([]);
+
+  useEffect(() => {
+    apiClient
+      .get('/accounting/accounts/', { params: { semua_akun: 'true' } })
+      .then((res) => setAllAccounts((res.data || []).filter((a) => a.is_active !== false)))
+      .catch(() => {});
+  }, []);
 
   // Format rupiah desimal ,00
   const formatRupiah = (val) => {
@@ -127,12 +159,20 @@ export default function LabaRugiMultiPeriode() {
     (reportData || []).forEach((periodData, idx) => {
       (periodData?.[key] || []).forEach((row) => {
         if (!map.has(row.code)) {
-          map.set(row.code, { code: row.code, name: row.name, values: columns.map(() => 0) });
+          map.set(row.code, { code: row.code, name: row.name, id: row.id, values: columns.map(() => 0) });
         }
         map.get(row.code).values[idx] = Number(row.amount);
       });
     });
     return Array.from(map.values());
+  };
+
+  // Klik nominal akun pada kolom tertentu -> Rincian Mutasi Akun periode
+  // kolom itu (drill-down "angka bisa dicek asal-usulnya").
+  const handleViewAccount = (accountId, column) => {
+    if (!accountId) return;
+    setViewingPeriod({ from: column.from, to: column.to });
+    setViewingAccountId(accountId);
   };
 
   // Total per kolom — dari perhitungan server (M6), bukan dijumlah ulang di sini.
@@ -180,6 +220,19 @@ export default function LabaRugiMultiPeriode() {
   const ebitdaPerKolom = columns.map((_, idx) => Number(reportData?.[idx]?.ebitda?.ebitda || 0));
 
   const colWidth = `${50 / Math.max(1, columns.length)}%`;
+
+  if (viewingAccountId) {
+    return (
+      <RincianMutasiAkun
+        accountId={viewingAccountId}
+        onBack={() => setViewingAccountId(null)}
+        accounts={allAccounts}
+        setViewingAccountId={setViewingAccountId}
+        initialDateFrom={viewingPeriod?.from}
+        initialDateTo={viewingPeriod?.to}
+      />
+    );
+  }
 
   return (
     <div className="space-y-4 font-sans text-slate-800">
@@ -335,7 +388,9 @@ export default function LabaRugiMultiPeriode() {
                     </span>
                   </td>
                   {item.values.map((v, idx) => (
-                    <td key={idx} className={`py-2 px-6 text-right ${idx === 0 && v > 0 ? 'text-[#0088E8] font-bold' : 'text-slate-600'}`}>{formatRupiah(v)}</td>
+                    <td key={idx} className="py-2 px-6 text-right text-slate-600">
+                      <AccountCellValue item={item} v={v} column={columns[idx]} formatRupiah={formatRupiah} onViewAccount={handleViewAccount} />
+                    </td>
                   ))}
                 </tr>
               ))}
@@ -358,7 +413,9 @@ export default function LabaRugiMultiPeriode() {
                 <tr key={idx} className="hover:bg-slate-50/60 transition-colors">
                   <td className="py-2 px-8 text-slate-700">{item.code ? `${item.code} ${item.name}` : item.name}</td>
                   {item.values.map((v, i) => (
-                    <td key={i} className="py-2 px-6 text-right text-slate-600">{formatRupiah(v)}</td>
+                    <td key={i} className="py-2 px-6 text-right text-slate-600">
+                      <AccountCellValue item={item} v={v} column={columns[i]} formatRupiah={formatRupiah} onViewAccount={handleViewAccount} />
+                    </td>
                   ))}
                 </tr>
               ))}
@@ -396,7 +453,9 @@ export default function LabaRugiMultiPeriode() {
                 <tr key={item.code} className="hover:bg-slate-50/60 transition-colors">
                   <td className="py-2 px-8 text-slate-700">{item.code} {item.name}</td>
                   {item.values.map((v, idx) => (
-                    <td key={idx} className="py-2 px-6 text-right text-slate-600">{formatRupiah(v)}</td>
+                    <td key={idx} className="py-2 px-6 text-right text-slate-600">
+                      <AccountCellValue item={item} v={v} column={columns[idx]} formatRupiah={formatRupiah} onViewAccount={handleViewAccount} />
+                    </td>
                   ))}
                 </tr>
               ))}
@@ -440,7 +499,9 @@ export default function LabaRugiMultiPeriode() {
                 <tr key={item.code} className="hover:bg-slate-50/60 transition-colors">
                   <td className="py-2 px-8 text-slate-700">{item.code} {item.name}</td>
                   {item.values.map((v, idx) => (
-                    <td key={idx} className="py-2 px-6 text-right text-slate-600">{formatRupiah(v)}</td>
+                    <td key={idx} className="py-2 px-6 text-right text-slate-600">
+                      <AccountCellValue item={item} v={v} column={columns[idx]} formatRupiah={formatRupiah} onViewAccount={handleViewAccount} />
+                    </td>
                   ))}
                 </tr>
               ))}
@@ -474,7 +535,9 @@ export default function LabaRugiMultiPeriode() {
                 <tr key={item.code} className="hover:bg-slate-50/60 transition-colors">
                   <td className="py-2 px-8 text-slate-700">{item.code} {item.name}</td>
                   {item.values.map((v, idx) => (
-                    <td key={idx} className="py-2 px-6 text-right text-slate-600">{formatRupiah(v)}</td>
+                    <td key={idx} className="py-2 px-6 text-right text-slate-600">
+                      <AccountCellValue item={item} v={v} column={columns[idx]} formatRupiah={formatRupiah} onViewAccount={handleViewAccount} />
+                    </td>
                   ))}
                 </tr>
               ))}

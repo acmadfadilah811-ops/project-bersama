@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Plus, FileSpreadsheet, Receipt, X } from 'lucide-react';
 import TransactionScaffold, { TButton } from '../components/TransactionScaffold';
@@ -81,13 +81,25 @@ export default function Penjualan({ initialTab = 'butuh-diproses' }) {
     }
   }, [searchQuery]);
 
+  // Muat sekali saat mount. Ganti tab TIDAK perlu fetch ulang -- filter per
+  // tab (match) dikerjakan client-side di dalam TransactionScaffold dari
+  // `orders` yang sama, jadi sebelumnya setiap klik tab menunggu round-trip
+  // + debounce 300ms untuk data yang sudah ada di memori (terasa "delay,
+  // data tidak langsung muncul", dilaporkan 2026-12-09).
   useEffect(() => {
+    fetchOrders();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const didMountSearch = useRef(false);
+  useEffect(() => {
+    if (!didMountSearch.current) { didMountSearch.current = true; return; }
     const delayDebounce = setTimeout(() => {
       fetchOrders(searchQuery);
     }, 300);
 
     return () => clearTimeout(delayDebounce);
-  }, [searchQuery, activeTab, fetchOrders]);
+  }, [searchQuery, fetchOrders]);
 
   useEffect(() => {
     if (location.state?.openOrderId) {

@@ -10,7 +10,7 @@ from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from api.permissions import IsOwnerManagerAdminOrKasir, IsOwnerManagerAdminKasirOrFinanceRole
+from api.permissions import IsOwnerManagerAdminKasirOrFinanceRole
 
 from .customer_models import (
     CustomerGroup, Customer, CustomerNote, CustomerNoteEntry, CustomerNoteDocument,
@@ -164,7 +164,11 @@ class CustomerGroupViewSet(ToggleStatusMixin, viewsets.ModelViewSet):
     queryset = CustomerGroup.objects.all()
     serializer_class = CustomerGroupSerializer
     # BE-24: staff diblokir penuh (baca & tulis) dari database pelanggan.
-    permission_classes = [IsOwnerManagerAdminOrKasir]
+    # Ketinggalan ikut diperbaiki 2026-09-24 bareng Customer/SupplierViewSet --
+    # SPV/Admin Finance 403 ke /customer-groups/ sehingga tab "Tipe Pelanggan"
+    # cuma menampilkan kartu "Guest" (statis di frontend, bukan dari API),
+    # Agen/Corporate/Member yang asli tidak pernah termuat (2026-12-09).
+    permission_classes = [IsOwnerManagerAdminKasirOrFinanceRole]
 
     def perform_create(self, serializer):
         serializer.save(dibuat_oleh=self.request.user)

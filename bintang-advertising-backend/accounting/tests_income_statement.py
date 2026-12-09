@@ -133,6 +133,17 @@ class IncomeStatementViewTest(TestCase):
         res = self.client.get('/api/accounting/reports/income-statement/')
         self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
 
+    def test_baris_akun_bawa_id_untuk_drilldown(self):
+        """Laba Rugi Multi Periode (2026-12-09) butuh `id` per baris akun untuk
+        bisa diklik -> Rincian Mutasi Akun, sama seperti Satu Periode."""
+        self.client.force_authenticate(self.owner)
+        res = self.client.get('/api/accounting/reports/income-statement/', {
+            'date_from': str(date.today()), 'date_to': str(date.today()),
+        })
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        baris = next(r for r in res.data['pendapatan'] if r['code'] == '40992')
+        self.assertEqual(baris['id'], self.penjualan.id)
+
     def test_export_endpoint_returns_real_xlsx_file(self):
         self.client.force_authenticate(self.owner)
         res = self.client.get('/api/accounting/reports/income-statement/export/', {
