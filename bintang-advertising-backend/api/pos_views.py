@@ -34,8 +34,20 @@ class POSSaleViewSet(viewsets.ModelViewSet):
     http_method_names = ['get', 'post', 'head', 'options']
 
     def get_queryset(self):
-        # Allow filtering by shift or kasir or status
-        qs = super().get_queryset()
+        # select_related + prefetch_related (2026-12-10): queryset ini sebelumnya
+        # TANPA satupun -- POSSaleSerializer baca kasir/pelanggan/dilayani_oleh/
+        # unit_bisnis (FK langsung) + items beserta addons & jobs, jadi tiap baris
+        # memicu beberapa query terpisah (N+1). Riwayat Transaksi (PosHistory.jsx)
+        # menarik puluhan-ratusan transaksi sekaligus lewat endpoint ini -- delay
+        # yang dirasakan user persis pola N+1 ini, sama seperti yang pernah
+        # diperbaiki di OrderViewSet.get_queryset (lihat views/orders.py).
+        qs = super().get_queryset().select_related(
+            'kasir', 'pelanggan', 'dilayani_oleh', 'unit_bisnis',
+        ).prefetch_related(
+            'items__addons',
+            'items__jobs__tahap__divisi',
+            'items__jobs__pic_staff__divisi',
+        )
         shift_id = self.request.query_params.get('shift')
         kasir_id = self.request.query_params.get('kasir')
         status_val = self.request.query_params.get('status')
