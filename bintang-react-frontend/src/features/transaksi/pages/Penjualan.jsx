@@ -12,6 +12,10 @@ import { formatOrderReference, normalizeOrderSearch } from '../components/orderR
 import getPenjualanColumns from '../components/penjualanColumns';
 import { hasActiveReturn } from '../components/penjualanHelpers';
 
+// DateRangePicker (TransactionScaffold) baca r[dateKey], default 'tanggal' --
+// field itu tidak pernah ada di baris Order (field aslinya `waktu`), jadi
+// tanpa override ini filter tanggal selalu lolos diam-diam (raw undefined ->
+// inDateRange return true). Bug ditemukan audit 2026-12-10.
 const tabs = [
   {
     id: 'butuh-diproses',
@@ -21,6 +25,7 @@ const tabs = [
     emptyTitle: 'Belum ada penjualan yang butuh di proses.',
     emptyDesc: 'Pemesanan produk oleh outlet-outletmu akan muncul di sini.',
     match: (row) => row.status_global !== 'selesai' && row.status_global !== 'batal' && !hasActiveReturn(row),
+    dateKey: 'waktu',
     // Filter pelunasan (2026-12-10): pisahkan pelanggan yang sudah lunas
     // dari yang masih punya sisa tagihan -- dibaca dari sisa_tagihan, field
     // yang sama dipakai kolom "Sisa Pembayaran".
@@ -34,6 +39,7 @@ const tabs = [
     unit: 'Pesanan',
     variant: 'table',
     match: (row) => row.status_global === 'selesai' && !hasActiveReturn(row),
+    dateKey: 'waktu',
     paymentOptions: ['Semua', 'Lunas', 'Belum Lunas'],
   },
   {
@@ -44,6 +50,7 @@ const tabs = [
     unit: 'Pesanan',
     variant: 'table',
     match: (row) => hasActiveReturn(row),
+    dateKey: 'waktu',
   },
   {
     id: 'dibatalkan',
@@ -52,6 +59,7 @@ const tabs = [
     unit: 'Pesanan',
     variant: 'table',
     match: (row) => row.status_global === 'batal' && !hasActiveReturn(row),
+    dateKey: 'waktu',
   },
 ];
 
