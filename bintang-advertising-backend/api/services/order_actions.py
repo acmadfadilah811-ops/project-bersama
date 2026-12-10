@@ -111,6 +111,9 @@ def batalkan_order(order, actor, alasan=""):
     from .order_kupon import lepas_kupon_order
     lepas_kupon_order(order, simpan=False)
 
+    from accounting.services.void_notifikasi import notifikasi_void_order
+    notifikasi_void_order(order, actor=actor, alasan=alasan)
+
     return order
 
 

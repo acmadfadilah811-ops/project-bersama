@@ -19,7 +19,7 @@ const nowLocal = () => {
 export default function TambahTransaksiModal({ mode = 'pengeluaran', currentUserId = '', onClose, onSave }) {
   const isPengeluaran = mode === 'pengeluaran';
   const fileRef = useRef(null);
-  const [cents, setCents] = useState(0);
+  const [rupiah, setRupiah] = useState(0);
   const [tipeId, setTipeId] = useState('');
   const [staffId, setStaffId] = useState(currentUserId ? String(currentUserId) : '');
   const [catatan, setCatatan] = useState('');
@@ -45,12 +45,15 @@ export default function TambahTransaksiModal({ mode = 'pengeluaran', currentUser
     })();
   }, [mode]);
 
-  const jumlah = 'Rp. ' + (cents / 100).toLocaleString('id-ID', { minimumFractionDigits: 2 });
-  const canSave = cents > 0 && tipeId && staffId && !saving;
+  const jumlahTampil = 'Rp. ' + rupiah.toLocaleString('id-ID');
+  const canSave = rupiah > 0 && tipeId && staffId && !saving;
 
   const onAmountChange = (e) => {
+    // Nominal langsung dalam Rupiah (bukan sen) -- user tidak perlu lagi
+    // mengetik 2 digit nol tambahan di akhir untuk sen yang memang tidak
+    // pernah dipakai bisnis ini (2026-12-10).
     const digits = e.target.value.replace(/\D/g, '');
-    setCents(digits ? parseInt(digits, 10) : 0);
+    setRupiah(digits ? parseInt(digits, 10) : 0);
   };
 
   const addFiles = (list) => {
@@ -65,7 +68,7 @@ export default function TambahTransaksiModal({ mode = 'pengeluaran', currentUser
       await onSave?.({
         tipe_transaksi: tipeId,
         staff: staffId,
-        jumlah: cents / 100,
+        jumlah: rupiah,
         waktu: new Date(waktu).toISOString(),
         catatan,
         files,
@@ -110,7 +113,7 @@ export default function TambahTransaksiModal({ mode = 'pengeluaran', currentUser
         <div className="px-6 py-5 space-y-4">
           <div>
             <label className="block text-sm text-slate-600 mb-1.5">Jumlah Transaksi</label>
-            <input value={jumlah} onChange={onAmountChange} inputMode="numeric" className={inputClass} />
+            <input value={jumlahTampil} onChange={onAmountChange} inputMode="numeric" className={inputClass} />
           </div>
 
           <div>

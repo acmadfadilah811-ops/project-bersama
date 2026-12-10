@@ -1006,5 +1006,8 @@ def void_sale(*, sale_id, user, bahan_terpakai=False):
         if not bahan_terpakai:
             post_pos_bahan_reversal(sale, actor=user)
 
+        from accounting.services.void_notifikasi import notifikasi_void_pos
+        notifikasi_void_pos(sale, actor=user)
+
         return sale
 
