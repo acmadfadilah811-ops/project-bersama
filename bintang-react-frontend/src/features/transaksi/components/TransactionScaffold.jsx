@@ -262,12 +262,25 @@ export default function TransactionScaffold({
     return currentStatus === targetStatus;
   };
 
+  // Pelunasan (2026-12-10): "Lunas" / "Belum Lunas" dari sisa_tagihan --
+  // field yang sama yang sudah dipakai kolom "Sisa Pembayaran" di
+  // penjualanColumns.jsx, jadi filter ini konsisten dengan apa yang tampil
+  // di tabel.
+  const matchesPayment = (r) => {
+    if (!payment || payment === 'Semua') return true;
+    const sisa = Number(r.sisa_tagihan || 0);
+    if (payment === 'Lunas') return sisa <= 0;
+    if (payment === 'Belum Lunas') return sisa > 0;
+    return true;
+  };
+
   const filteredRows = rows.filter(
-    (r) => 
-      (!current?.match || current.match(r)) && 
-      inDateRange(r) && 
-      matchesSearch(r) && 
-      matchesStatus(r)
+    (r) =>
+      (!current?.match || current.match(r)) &&
+      inDateRange(r) &&
+      matchesSearch(r) &&
+      matchesStatus(r) &&
+      matchesPayment(r)
   );
 
   const limit = parseInt(rowsPerPage) || 20;
@@ -320,35 +333,8 @@ export default function TransactionScaffold({
           </div>
 
           {/* Toolbar */}
-          {paymentOptions ? (
-            <div className="flex items-center gap-3 px-6 py-4 shrink-0">
-              <Dropdown
-                options={statusOpts}
-                value={status}
-                onChange={setStatus}
-                placeholder="Status"
-                minW="min-w-[130px]"
-              />
-              <Dropdown
-                options={paymentOptions}
-                value={payment}
-                onChange={setPayment}
-                placeholder="Pembayaran"
-                minW="min-w-[150px]"
-              />
-              <label className="flex-1 flex items-center gap-2 border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-600 bg-white focus-within:ring-2 focus-within:ring-blue-100 focus-within:border-blue-300">
-                <Search size={16} className="text-slate-400" />
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder={searchPlaceholder}
-                  className="bg-transparent outline-none w-full placeholder:text-slate-400"
-                />
-              </label>
-            </div>
-          ) : (
-            <div className="grid grid-cols-3 items-center gap-3 px-6 py-4 shrink-0">
-              <div className="justify-self-start">
+          <div className="grid grid-cols-3 items-center gap-3 px-6 py-4 shrink-0">
+              <div className="justify-self-start flex items-center gap-2">
                 {rowsTop ? (
                   <Dropdown
                     options={['10 Baris', '20 Baris', '50 Baris', '100 Baris']}
@@ -362,6 +348,15 @@ export default function TransactionScaffold({
                     value={status}
                     onChange={setStatus}
                     placeholder="Status order"
+                  />
+                )}
+                {paymentOptions && (
+                  <Dropdown
+                    options={paymentOptions}
+                    value={payment}
+                    onChange={setPayment}
+                    placeholder="Status Pembayaran"
+                    minW="min-w-[150px]"
                   />
                 )}
               </div>
@@ -380,7 +375,6 @@ export default function TransactionScaffold({
                 />
               </label>
             </div>
-          )}
 
           {/* Body */}
           {variant === 'table' ? (

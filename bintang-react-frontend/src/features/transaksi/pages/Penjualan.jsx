@@ -21,6 +21,10 @@ const tabs = [
     emptyTitle: 'Belum ada penjualan yang butuh di proses.',
     emptyDesc: 'Pemesanan produk oleh outlet-outletmu akan muncul di sini.',
     match: (row) => row.status_global !== 'selesai' && row.status_global !== 'batal' && !hasActiveReturn(row),
+    // Filter pelunasan (2026-12-10): pisahkan pelanggan yang sudah lunas
+    // dari yang masih punya sisa tagihan -- dibaca dari sisa_tagihan, field
+    // yang sama dipakai kolom "Sisa Pembayaran".
+    paymentOptions: ['Semua', 'Lunas', 'Belum Lunas'],
   },
   {
     id: 'selesai',
@@ -30,6 +34,7 @@ const tabs = [
     unit: 'Pesanan',
     variant: 'table',
     match: (row) => row.status_global === 'selesai' && !hasActiveReturn(row),
+    paymentOptions: ['Semua', 'Lunas', 'Belum Lunas'],
   },
   {
     id: 'pengembalian',
