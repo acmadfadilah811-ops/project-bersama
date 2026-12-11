@@ -7,10 +7,23 @@ from ..models import SystemConfig, FAQ
 from ..serializers import SystemConfigSerializer, FAQSerializer, BusinessSettingsSerializer
 from ..permissions import IsOwnerManagerAdminOrReadOnly, IsOwnerManagerAdminSpvFinanceOrReadOnly, IsStrictOwnerOrManager
 
+# Kunci yang boleh DIBACA semua user login (retrieve saja) -- isinya cuma aturan
+# tampilan, bukan rahasia. Kunci lain (mis. API key AI) tetap hanya Owner/Manager.
+KUNCI_BACA_UMUM = {'opname_visibility_settings'}
+
+
 class SystemConfigViewSet(viewsets.ModelViewSet):
     queryset = SystemConfig.objects.all()
     serializer_class = SystemConfigSerializer
     permission_classes = [IsStrictOwnerOrManager]
+
+    def get_permissions(self):
+        # Halaman Stok Opname membaca pengaturan sembunyikan Qty Sistem/Selisih
+        # per role; tanpa ini role selain Owner/Manager kena 403 dan aturannya
+        # tidak pernah berlaku (2026-12-11).
+        if self.action == 'retrieve' and self.kwargs.get(self.lookup_field or 'pk') in KUNCI_BACA_UMUM:
+            return [IsAuthenticated()]
+        return super().get_permissions()
 
 class FAQViewSet(viewsets.ModelViewSet):
     queryset = FAQ.objects.all()
