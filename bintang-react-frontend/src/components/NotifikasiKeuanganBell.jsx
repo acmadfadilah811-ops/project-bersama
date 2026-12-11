@@ -136,7 +136,7 @@ export default function NotifikasiKeuanganBell({ role }) {
                     {!n.dibaca && <span className="mt-1.5 w-2 h-2 rounded-full bg-blue-600 shrink-0" />}
                     <div className="min-w-0">
                       <div className={`text-sm ${n.dibaca ? 'text-slate-600' : 'text-slate-900 font-semibold'}`}>{n.judul}</div>
-                      {n.pesan && <div className="text-xs text-slate-500 mt-0.5 line-clamp-3">{n.pesan}</div>}
+                      {n.pesan && <div className="text-xs text-slate-500 mt-0.5 whitespace-pre-line">{n.pesan}</div>}
                       <div className="text-[11px] text-slate-400 mt-1">{waktuRelatif(n.dibuat)}</div>
                     </div>
                   </div>
