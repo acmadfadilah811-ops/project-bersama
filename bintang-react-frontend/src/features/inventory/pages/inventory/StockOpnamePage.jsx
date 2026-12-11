@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Search, ChevronDown, ChevronUp, MoreHorizontal, Printer, X, Plus, Trash2, ArrowLeft, CloudUpload, Download, Check, FileText, Edit, Settings, ChevronsUpDown } from 'lucide-react';
+import { ChevronDown, Printer, X, Plus, Trash2, ArrowLeft, Download, Check, FileText, Edit } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { useAuth } from '../../../../context/AuthContext';
 import apiClient from '../../../../api/apiClient';
@@ -7,17 +7,16 @@ import { fetchAllPages } from '../../../../utils/paginatedApi';
 import { getLogoUrl } from '../../../../utils/logo';
 import { nowTimeLocal, todayISO } from '../../../../utils/date';
 import { receivedByDisplay } from '../../../../utils/stockDocument';
-import { Select } from '../components/PageShell';
 import { OpnameRingkasanSelisih, OpnameRiwayat } from './OpnameSelisihLog';
+import OpnameAddProductModal from './OpnameAddProductModal';
+import OpnameImportModal from './OpnameImportModal';
+import OpnameSettingsPanel from './OpnameSettingsPanel';
+import OpnameListView from './OpnameListView';
 
 
 const MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const STATUS_LABEL = { draft: 'Draft', selesai: 'Selesai', batal: 'Batal' };
 const OPNAME_CONFIG_KEY = 'opname_visibility_settings';
-const OPNAME_ROLE_OPTIONS = [
-  'Perpajakan', 'Logistik + Gudang', 'Purchase + Stok', 'Penjualan + Stok', 'Admin Penjualan',
-  'Laporan', 'POS Staff Senior', 'POS Staff', 'Staff', 'Asisten Supervisor', 'Supervisor',
-];
 
 const formatDisplayDate = (isoStr) => {
   if (!isoStr) return '-';
@@ -39,83 +38,6 @@ const mapDocToRow = (doc) => ({
   receivedBy: receivedByDisplay(doc),
 });
 
-/** Section "Terapkan di" mandiri milik satu checkbox (Qty Sistem atau Qty Selisih). */
-function TerapkanDiSection({ roles, onToggleRole, onPilihSemua, onKosongkan }) {
-  const [open, setOpen] = useState(true);
-  const [showMenu, setShowMenu] = useState(false);
-
-  return (
-    <div style={{ paddingLeft: '26px', paddingBottom: '8px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 0 6px', borderBottom: '1px solid #f1f5f9' }}>
-        <button
-          type="button"
-          onClick={() => setOpen((prev) => !prev)}
-          style={{ display: 'flex', alignItems: 'center', gap: '8px', border: 0, background: 'transparent', color: '#1e293b', fontSize: '13px', fontWeight: '600', cursor: 'pointer', padding: 0 }}
-        >
-          {open ? <ChevronUp size={16} style={{ color: '#0085ca' }} /> : <ChevronDown size={16} style={{ color: '#0085ca' }} />}
-          <span>Terapkan di</span>
-        </button>
-        <div style={{ position: 'relative' }}>
-          <button
-            type="button"
-            onClick={() => setShowMenu((prev) => !prev)}
-            style={{ border: 0, background: 'transparent', color: '#64748b', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center' }}
-          >
-            <MoreHorizontal size={18} />
-          </button>
-          {showMenu && (
-            <>
-              <div onClick={() => setShowMenu(false)} style={{ position: 'fixed', inset: 0, zIndex: 40 }} />
-              <div style={{ position: 'absolute', right: 0, top: 'calc(100% + 4px)', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '6px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)', width: '170px', zIndex: 50, overflow: 'hidden' }}>
-                <button
-                  type="button"
-                  onClick={() => { onPilihSemua(); setShowMenu(false); }}
-                  style={{ width: '100%', textAlign: 'left', border: 0, background: 'transparent', padding: '10px 14px', fontSize: '13px', fontWeight: 'bold', color: '#334155', cursor: 'pointer' }}
-                >
-                  Pilih Semua
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { onKosongkan(); setShowMenu(false); }}
-                  style={{ width: '100%', textAlign: 'left', border: 0, background: 'transparent', padding: '10px 14px', fontSize: '13px', color: '#334155', cursor: 'pointer' }}
-                >
-                  Kosongkan pilihan
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-
-      {open && (
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          {OPNAME_ROLE_OPTIONS.map((role) => {
-            const isChecked = roles.includes(role);
-            return (
-              <label key={role} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 0', fontSize: '13px', color: '#334155', cursor: 'pointer', borderBottom: '1px solid #f1f5f9' }}>
-                <input type="checkbox" checked={isChecked} onChange={() => onToggleRole(role)} style={{ display: 'none' }} />
-                <div style={{
-                  width: '16px',
-                  height: '16px',
-                  border: isChecked ? '1.5px solid #0085ca' : '1.5px solid #cbd5e1',
-                  borderRadius: '4px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: isChecked ? '#0085ca' : 'transparent',
-                  transition: 'all 0.15s'
-                }}>
-                  {isChecked && <Check size={10} style={{ color: '#ffffff', strokeWidth: 3 }} />}
-                </div>
-                <span>{role}</span>
-              </label>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
 
 export function StockOpnamePage({ onToggleCreate, viewState: propViewState }) {
   const { businessSettings, user } = useAuth();
@@ -653,166 +575,7 @@ export function StockOpnamePage({ onToggleCreate, viewState: propViewState }) {
 
   return (
     <>
-      {viewState === 'list' && (
-        <div style={{ padding: '8px 0' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-            <div>
-              <h2 style={{ fontSize: '16px', fontWeight: 'bold', color: '#1e293b', margin: 0 }}>Opname Stok</h2>
-              <span style={{ fontSize: '12px', color: '#64748b', marginTop: '2px', display: 'block' }}>{totalCount} Opname Stok</span>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <button
-                type="button"
-                onClick={openSettingsPanel}
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#ffffff', border: '1px solid #e2e8f0', color: '#64748b', width: '34px', height: '34px', borderRadius: '50%', cursor: 'pointer', boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)' }}
-                title="Pengaturan Opname"
-              >
-                <Settings size={16} />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => { setImportResult(null); setImportFile(null); setShowImportModal(true); }}
-                style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#0085ca', color: '#ffffff', border: 0, padding: '0 16px', borderRadius: '6px', fontSize: '13px', fontWeight: 'bold', cursor: 'pointer', height: '34px', boxShadow: '0 2px 4px rgba(0, 133, 202, 0.15)' }}
-              >
-                <CloudUpload size={14} />
-                <span>Import</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setTanggal(todayISO());
-                  setCatatan('');
-                  handleStateChange('create');
-                }}
-                style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#0085ca', color: '#ffffff', border: 0, padding: '0 16px', borderRadius: '6px', fontSize: '13px', fontWeight: 'bold', cursor: 'pointer', height: '34px', boxShadow: '0 2px 4px rgba(0, 133, 202, 0.15)' }}
-              >
-                <Plus size={14} />
-                <span>Tambah</span>
-              </button>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', marginBottom: '16px' }}>
-            <div style={{ position: 'relative', width: '240px' }}>
-              <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
-              <input
-                type="text"
-                placeholder="Cari No. Opname Stok"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                style={{ width: '100%', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '8px 10px 8px 32px', fontSize: '13px', outline: 'none', boxSizing: 'border-box', height: '34px' }}
-              />
-            </div>
-          </div>
-
-          <div style={{ overflowX: 'scroll', marginTop: '8px' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '860px' }}>
-              <thead>
-                <tr style={{ background: '#f8fafc' }}>
-                  <th onClick={() => handleSort('no')} style={{ padding: '14px 20px', fontSize: '13px', fontWeight: 'bold', color: '#475569', cursor: 'pointer', userSelect: 'none', borderBottom: '1px solid #e2e8f0', borderTop: '1px solid #e2e8f0' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><span>No.</span><ChevronsUpDown size={14} style={{ color: sortKey === 'no' ? '#0085ca' : '#94a3b8' }} /></div>
-                  </th>
-                  <th onClick={() => handleSort('date')} style={{ padding: '14px 20px', fontSize: '13px', fontWeight: 'bold', color: '#475569', cursor: 'pointer', userSelect: 'none', borderBottom: '1px solid #e2e8f0', borderTop: '1px solid #e2e8f0' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><span>Tanggal</span><ChevronsUpDown size={14} style={{ color: sortKey === 'date' ? '#0085ca' : '#94a3b8' }} /></div>
-                  </th>
-                  <th onClick={() => handleSort('note')} style={{ padding: '14px 20px', fontSize: '13px', fontWeight: 'bold', color: '#475569', cursor: 'pointer', userSelect: 'none', borderBottom: '1px solid #e2e8f0', borderTop: '1px solid #e2e8f0' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><span>Catatan</span><ChevronsUpDown size={14} style={{ color: sortKey === 'note' ? '#0085ca' : '#94a3b8' }} /></div>
-                  </th>
-                  <th onClick={() => handleSort('status')} style={{ padding: '14px 20px', fontSize: '13px', fontWeight: 'bold', color: '#475569', cursor: 'pointer', userSelect: 'none', borderBottom: '1px solid #e2e8f0', borderTop: '1px solid #e2e8f0' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><span>Status</span><ChevronsUpDown size={14} style={{ color: sortKey === 'status' ? '#0085ca' : '#94a3b8' }} /></div>
-                  </th>
-                  <th onClick={() => handleSort('receivedBy')} style={{ padding: '14px 20px', fontSize: '13px', fontWeight: 'bold', color: '#475569', cursor: 'pointer', userSelect: 'none', borderBottom: '1px solid #e2e8f0', borderTop: '1px solid #e2e8f0' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><span>Diterima Oleh</span><ChevronsUpDown size={14} style={{ color: sortKey === 'receivedBy' ? '#0085ca' : '#94a3b8' }} /></div>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {paginatedList.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} style={{ padding: '40px 20px', textAlign: 'center', borderBottom: '1px solid #e2e8f0' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                        <span style={{ fontSize: '14px', color: '#64748b', marginTop: '16px', fontWeight: 'bold' }}>{listLoading ? 'Memuat...' : 'No Data'}</span>
-                      </div>
-                    </td>
-                  </tr>
-                ) : (
-                  paginatedList.map((row) => (
-                    <tr key={row.id} className="pi-table-row-hover">
-                      <td
-                        onClick={async () => {
-                          await fetchDocumentDetail(row.id);
-                          handleStateChange('detail');
-                        }}
-                        style={{ padding: '14px 20px', fontSize: '13px', fontWeight: 'semibold', color: '#3b82f6', borderBottom: '1px solid #e2e8f0', cursor: 'pointer' }}
-                      >
-                        {row.no}
-                      </td>
-                      <td style={{ padding: '14px 20px', fontSize: '13px', color: '#334155', borderBottom: '1px solid #e2e8f0' }}>{row.date}</td>
-                      <td style={{ padding: '14px 20px', fontSize: '13px', color: '#334155', borderBottom: '1px solid #e2e8f0' }}>{row.note}</td>
-                      <td style={{ padding: '14px 20px', borderBottom: '1px solid #e2e8f0' }}>
-                        <span style={{ background: row.status === 'Draft' ? '#ffedd5' : row.status === 'Selesai' ? '#dcfce7' : '#fee2e2', color: row.status === 'Draft' ? '#ea580c' : row.status === 'Selesai' ? '#16a34a' : '#dc2626', padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 'bold' }}>{row.status}</span>
-                      </td>
-                      <td style={{ padding: '14px 20px', fontSize: '13px', color: '#475569', borderBottom: '1px solid #e2e8f0' }}>{row.receivedBy}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Pagination Footer — format sama seperti Halaman Produk (instruksi user 2026-09-05) */}
-          <div className="pi-pagination-container">
-            <div className="pi-pagination-left" />
-            <div className="pi-pagination-right">
-              <Select
-                value={String(pageSize)}
-                onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
-              >
-                <option value="10">10/page</option>
-                <option value="20">20/page</option>
-                <option value="50">50/page</option>
-              </Select>
-              <span>Total {totalCount}</span>
-              <div className="pi-pagination-pages">
-                <button
-                  className="pi-pagination-btn"
-                  disabled={currentPage <= 1}
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                >
-                  &lt;
-                </button>
-                <span className="pi-pagination-active-page">
-                  {currentPage} / {Math.max(1, Math.ceil(totalCount / pageSize))}
-                </span>
-                <button
-                  className="pi-pagination-btn"
-                  disabled={currentPage >= Math.ceil(totalCount / pageSize)}
-                  onClick={() => setCurrentPage((p) => Math.min(Math.ceil(totalCount / pageSize) || 1, p + 1))}
-                >
-                  &gt;
-                </button>
-              </div>
-              <div className="pi-pagination-goto">
-                <span>Go to</span>
-                <input
-                  type="text"
-                  value={currentPage}
-                  onChange={(e) => {
-                    const raw = e.target.value.replace(/[^0-9]/g, '');
-                    if (!raw) return;
-                    const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-                    setCurrentPage(Math.min(totalPages, Math.max(1, Number(raw))));
-                  }}
-                  style={{ width: '40px', textAlign: 'center', height: '28px', border: '1px solid #e2e8f0', borderRadius: '6px' }}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {viewState === 'list' && <OpnameListView currentPage={currentPage} fetchDocumentDetail={fetchDocumentDetail} handleSort={handleSort} handleStateChange={handleStateChange} listLoading={listLoading} openSettingsPanel={openSettingsPanel} pageSize={pageSize} paginatedList={paginatedList} searchQuery={searchQuery} setCatatan={setCatatan} setCurrentPage={setCurrentPage} setImportFile={setImportFile} setImportResult={setImportResult} setPageSize={setPageSize} setSearchQuery={setSearchQuery} setShowImportModal={setShowImportModal} setTanggal={setTanggal} sortKey={sortKey} totalCount={totalCount} />}
 
       {viewState === 'create' && (
         <div style={{ padding: '24px', background: '#f8fafc', minHeight: '100%' }}>
@@ -1080,231 +843,13 @@ export function StockOpnamePage({ onToggleCreate, viewState: propViewState }) {
       )}
 
       {/* Panel: Atur Stok Opname (ikon gerigi) */}
-      {showSettingsPanel && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 9998, display: 'flex', justifyContent: 'flex-end' }}>
-          <div onClick={() => setShowSettingsPanel(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(15, 23, 42, 0.3)' }}></div>
-          <div style={{ position: 'relative', width: '100%', maxWidth: '380px', background: '#ffffff', boxShadow: '-8px 0 24px rgba(0,0,0,0.12)', display: 'flex', flexDirection: 'column', height: '100%' }}>
-            <div style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ fontSize: '15px', fontWeight: 'bold', color: '#1e293b', margin: 0 }}>Atur Stok Opname</h3>
-              <button onClick={() => setShowSettingsPanel(false)} style={{ background: 'transparent', border: 0, color: '#64748b', cursor: 'pointer' }}><X size={18} /></button>
-            </div>
-
-            <div style={{ flex: 1, overflowY: 'auto', padding: '16px 20px' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0', fontSize: '13px', color: hideQtySistem ? '#0085ca' : '#334155', fontWeight: hideQtySistem ? '600' : 'normal', cursor: 'pointer' }}>
-                <input type="checkbox" checked={hideQtySistem} onChange={(e) => setHideQtySistem(e.target.checked)} style={{ display: 'none' }} />
-                <div style={{
-                  width: '18px',
-                  height: '18px',
-                  border: hideQtySistem ? '2px solid #0085ca' : '2px solid #cbd5e1',
-                  borderRadius: '4px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: hideQtySistem ? '#0085ca' : '#ffffff',
-                  transition: 'all 0.15s'
-                }}>
-                  {hideQtySistem && <Check size={12} style={{ color: '#ffffff', strokeWidth: 3 }} />}
-                </div>
-                <span>Sembunyikan Qty Sistem</span>
-              </label>
-              {hideQtySistem && (
-                <TerapkanDiSection
-                  roles={applyToRolesSistem}
-                  onToggleRole={toggleRoleIn(setApplyToRolesSistem)}
-                  onPilihSemua={() => setApplyToRolesSistem([...OPNAME_ROLE_OPTIONS])}
-                  onKosongkan={() => setApplyToRolesSistem([])}
-                />
-              )}
-
-              <label style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0', fontSize: '13px', color: hideQtySelisih ? '#0085ca' : '#334155', fontWeight: hideQtySelisih ? '600' : 'normal', cursor: 'pointer', borderTop: '1px solid #f1f5f9' }}>
-                <input type="checkbox" checked={hideQtySelisih} onChange={(e) => setHideQtySelisih(e.target.checked)} style={{ display: 'none' }} />
-                <div style={{
-                  width: '18px',
-                  height: '18px',
-                  border: hideQtySelisih ? '2px solid #0085ca' : '2px solid #cbd5e1',
-                  borderRadius: '4px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: hideQtySelisih ? '#0085ca' : '#ffffff',
-                  transition: 'all 0.15s'
-                }}>
-                  {hideQtySelisih && <Check size={12} style={{ color: '#ffffff', strokeWidth: 3 }} />}
-                </div>
-                <span>Sembunyikan Qty Selisih</span>
-              </label>
-              {hideQtySelisih && (
-                <TerapkanDiSection
-                  roles={applyToRolesSelisih}
-                  onToggleRole={toggleRoleIn(setApplyToRolesSelisih)}
-                  onPilihSemua={() => setApplyToRolesSelisih([...OPNAME_ROLE_OPTIONS])}
-                  onKosongkan={() => setApplyToRolesSelisih([])}
-                />
-              )}
-            </div>
-
-            <div style={{ padding: '16px 20px', borderTop: '1px solid #e2e8f0' }}>
-              <button
-                type="button"
-                onClick={handleSaveSettings}
-                disabled={settingsSaving}
-                style={{ width: '100%', background: settingsSaving ? '#93c5fd' : '#0085ca', color: '#ffffff', border: 0, borderRadius: '6px', padding: '10px', fontSize: '13px', fontWeight: 'bold', cursor: settingsSaving ? 'not-allowed' : 'pointer' }}
-              >
-                {settingsSaving ? 'Menyimpan...' : 'Terapkan'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {showSettingsPanel && <OpnameSettingsPanel applyToRolesSelisih={applyToRolesSelisih} applyToRolesSistem={applyToRolesSistem} handleSaveSettings={handleSaveSettings} hideQtySelisih={hideQtySelisih} hideQtySistem={hideQtySistem} setApplyToRolesSelisih={setApplyToRolesSelisih} setApplyToRolesSistem={setApplyToRolesSistem} setHideQtySelisih={setHideQtySelisih} setHideQtySistem={setHideQtySistem} setShowSettingsPanel={setShowSettingsPanel} settingsSaving={settingsSaving} toggleRoleIn={toggleRoleIn} />}
 
       {/* Modal: Tambah Produk — multi-select ala Olsera (centang banyak produk sekaligus, maks 500) */}
-      {showAddProductModal && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
-          <div onClick={() => setShowAddProductModal(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(4px)' }}></div>
-          <div style={{ position: 'relative', width: '100%', maxWidth: '640px', maxHeight: '85vh', background: '#ffffff', borderRadius: '12px', border: '1px solid #cbd5e1', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)', overflow: 'hidden', margin: 'auto', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ padding: '16px 20px', borderBottom: '1px solid #cbd5e1', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ fontSize: '15px', fontWeight: 'bold', color: '#1e293b', margin: 0 }}>Tambah Produk</h3>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button onClick={() => setShowAddProductModal(false)} style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '6px 16px', fontSize: '13px', fontWeight: '600', color: '#475569', cursor: 'pointer' }}>Batal</button>
-                <button
-                  onClick={handleBulkAdd}
-                  disabled={addModalSelected.length === 0 || bulkAdding}
-                  style={{ background: (addModalSelected.length === 0 || bulkAdding) ? '#86efac' : '#22c55e', border: 0, borderRadius: '6px', padding: '6px 16px', fontSize: '13px', fontWeight: 'bold', color: '#ffffff', cursor: (addModalSelected.length === 0 || bulkAdding) ? 'not-allowed' : 'pointer' }}
-                >
-                  {bulkAdding ? 'Menambah...' : `Tambah (${addModalSelected.length})`}
-                </button>
-              </div>
-            </div>
-
-            <div style={{ padding: '14px 20px', display: 'flex', gap: '10px', borderBottom: '1px solid #f1f5f9' }}>
-              <div style={{ position: 'relative', width: '130px', flexShrink: 0 }}>
-                <input type="time" step="1" value={addModalTime} onChange={(e) => setAddModalTime(e.target.value)} style={{ width: '100%', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '8px 10px', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }} />
-              </div>
-              <select value={addModalCategory} onChange={(e) => setAddModalCategory(e.target.value)} style={{ width: '160px', flexShrink: 0, border: '1px solid #cbd5e1', borderRadius: '6px', padding: '8px 10px', fontSize: '13px', outline: 'none', color: addModalCategory ? '#1e293b' : '#94a3b8' }}>
-                <option value="">Kategori</option>
-                {addModalCategories.map((c) => (
-                  <option key={c.id} value={c.id}>{c.nama}</option>
-                ))}
-              </select>
-              <div style={{ position: 'relative', flex: 1 }}>
-                <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
-                <input
-                  type="text"
-                  placeholder="Cari Produk / SKU / Barcode"
-                  value={addModalSearch}
-                  onChange={(e) => setAddModalSearch(e.target.value)}
-                  style={{ width: '100%', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '8px 10px 8px 32px', fontSize: '13px', outline: 'none', boxSizing: 'border-box' }}
-                />
-              </div>
-            </div>
-
-            <div style={{ padding: '10px 20px', background: '#eff6ff', color: '#1e3a8a', fontSize: '12px', borderBottom: '1px solid #f1f5f9' }}>
-              ⓘ Maksimal 500 produk terpilih tiap penambahan
-            </div>
-
-            <div style={{ flex: 1, overflowY: 'auto', padding: '8px 20px 20px' }}>
-              {addModalSearching ? (
-                <div style={{ padding: '40px 0', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>Mencari...</div>
-              ) : addModalResults.length === 0 ? (
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '40px 0' }}>
-                  <span style={{ fontSize: '14px', color: '#64748b', marginTop: '16px', fontWeight: 'bold' }}>Belum ada produk</span>
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                  {addModalResults.map((p) => {
-                    const checked = addModalSelected.some((sel) => sel.key === p.key);
-                    return (
-                      <label key={p.key} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 4px', borderBottom: '1px solid #f1f5f9', cursor: 'pointer' }}>
-                        <input type="checkbox" checked={checked} onChange={() => toggleAddModalSelect(p)} />
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: '13px', fontWeight: '600', color: '#1e293b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.labelNama || p.nama}</div>
-                          <div style={{ fontSize: '11px', color: '#94a3b8' }}>{p.sku ? `SKU: ${p.sku}` : 'Tanpa SKU'}</div>
-                        </div>
-                        <div style={{ fontSize: '12px', color: '#64748b', flexShrink: 0 }}>Stok: {p.qty_stok} {p.satuan}</div>
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      {showAddProductModal && <OpnameAddProductModal addModalCategories={addModalCategories} addModalCategory={addModalCategory} addModalResults={addModalResults} addModalSearch={addModalSearch} addModalSearching={addModalSearching} addModalSelected={addModalSelected} addModalTime={addModalTime} bulkAdding={bulkAdding} handleBulkAdd={handleBulkAdd} setAddModalCategory={setAddModalCategory} setAddModalSearch={setAddModalSearch} setAddModalTime={setAddModalTime} setShowAddProductModal={setShowAddProductModal} toggleAddModalSelect={toggleAddModalSelect} />}
 
       {/* Modal: Import CSV */}
-      {showImportModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(2px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-          <div style={{ background: '#ffffff', borderRadius: '8px', width: '90%', maxWidth: '520px', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)', overflow: 'hidden' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid #e2e8f0' }}>
-              <h3 style={{ fontSize: '15px', fontWeight: 'bold', color: '#1e293b', margin: 0 }}>Import Opname Stok (CSV)</h3>
-              <button onClick={() => setShowImportModal(false)} style={{ background: '#f1f5f9', border: 0, padding: '6px 16px', borderRadius: '4px', cursor: 'pointer', fontSize: '13px', fontWeight: '600', color: '#475569' }}>Tutup</button>
-            </div>
-            <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{ position: 'relative', width: 'fit-content' }}>
-                <button
-                  type="button"
-                  onClick={() => setShowTemplateDropdown((prev) => !prev)}
-                  disabled={templateDownloading}
-                  style={{ display: 'flex', alignItems: 'center', gap: '6px', border: '1px solid #bae6fd', background: '#f0f9ff', color: '#0085ca', padding: '8px 14px', borderRadius: '6px', fontSize: '13px', fontWeight: 'bold', cursor: templateDownloading ? 'not-allowed' : 'pointer' }}
-                >
-                  <span>{templateDownloading ? 'Mengunduh...' : 'Download Template'}</span>
-                  <ChevronDown size={14} />
-                </button>
-                {showTemplateDropdown && (
-                  <>
-                    <div onClick={() => setShowTemplateDropdown(false)} style={{ position: 'fixed', inset: 0, zIndex: 40 }} />
-                    <div style={{ position: 'absolute', top: 'calc(100% + 4px)', left: 0, background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '6px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)', width: '200px', maxHeight: '220px', overflowY: 'auto', zIndex: 50 }}>
-                      {templateRanges.map((r) => (
-                        <button
-                          key={r.start}
-                          type="button"
-                          onClick={() => handleDownloadTemplateRange(r.start, r.end)}
-                          style={{ width: '100%', textAlign: 'left', border: 0, background: 'transparent', padding: '10px 14px', fontSize: '13px', color: '#334155', cursor: 'pointer', borderBottom: '1px solid #f1f5f9' }}
-                        >
-                          Baris {r.start} - {r.end}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
-              <p style={{ fontSize: '12px', color: '#64748b', margin: 0 }}>
-                <strong style={{ color: '#334155' }}>Import dari CSV (maks. 500 baris)</strong><br />
-                Import dikelompokkan berdasarkan rak, 1 produk dapat ditulis dalam beberapa baris jika berbeda rak.
-                Produk dicocokkan berdasarkan SKU, lalu nama produk bila SKU kosong.
-              </p>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <input type="file" accept=".csv,text/csv" onChange={(e) => setImportFile(e.target.files[0] || null)} style={{ fontSize: '13px' }} />
-                {importFile && (
-                  <button type="button" onClick={() => setImportFile(null)} style={{ border: '1px solid #cbd5e1', background: '#ffffff', color: '#475569', padding: '6px 12px', borderRadius: '4px', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}>
-                    Hapus semua file
-                  </button>
-                )}
-              </div>
-              {importResult && (
-                <div style={{ fontSize: '12px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '10px 12px' }}>
-                  <div style={{ color: '#16a34a', fontWeight: 'bold', marginBottom: importResult.errors.length ? 6 : 0 }}>{importResult.createdCount} produk berhasil ditambahkan.</div>
-                  {importResult.errors.length > 0 && (
-                    <ul style={{ margin: 0, paddingLeft: 18, color: '#dc2626' }}>
-                      {importResult.errors.map((e, i) => <li key={i}>{e}</li>)}
-                    </ul>
-                  )}
-                </div>
-              )}
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', padding: '16px 20px', borderTop: '1px solid #e2e8f0', background: '#f8fafc' }}>
-              <button onClick={() => setShowImportModal(false)} style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '4px', padding: '8px 20px', fontSize: '13px', fontWeight: 'bold', color: '#475569', cursor: 'pointer' }}>Batal</button>
-              <button
-                onClick={handleImportCsv}
-                disabled={!importFile || importing}
-                style={{ background: (!importFile || importing) ? '#93c5fd' : '#0085ca', border: 0, borderRadius: '4px', padding: '8px 24px', fontSize: '13px', fontWeight: 'bold', color: '#ffffff', cursor: (!importFile || importing) ? 'not-allowed' : 'pointer' }}
-              >
-                {importing ? 'Memproses...' : 'Post Sekarang'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {showImportModal && <OpnameImportModal handleDownloadTemplateRange={handleDownloadTemplateRange} handleImportCsv={handleImportCsv} importFile={importFile} importResult={importResult} importing={importing} setImportFile={setImportFile} setShowImportModal={setShowImportModal} setShowTemplateDropdown={setShowTemplateDropdown} showTemplateDropdown={showTemplateDropdown} templateDownloading={templateDownloading} templateRanges={templateRanges} />}
 
       {/* Modal Error Validasi */}
       {validationError && (
