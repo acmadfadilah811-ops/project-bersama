@@ -343,7 +343,18 @@ export function StockOpnamePage({ onToggleCreate, viewState: propViewState }) {
         if (addModalSearch) params.search = addModalSearch;
         if (addModalCategory) params.kategori = addModalCategory;
         const data = await fetchAllPages('/products/', { params });
-        setAddModalResults(data);
+        // Produk bervarian punya stok per varian (bukan di produk induk), jadi
+        // dibuka jadi satu baris per varian supaya semua varian ikut diopname.
+        const rows = data.flatMap((p) => {
+          const varian = p.has_variant && Array.isArray(p.variants) ? p.variants : [];
+          if (varian.length === 0) return [{ ...p, key: `p-${p.id}`, variantId: null, labelNama: p.nama }];
+          return varian.map((v) => ({
+            ...p, key: `p-${p.id}-v-${v.id}`, variantId: v.id,
+            labelNama: `${p.nama} - ${v.nama_varian}`,
+            sku: v.sku || p.sku, qty_stok: v.qty_stok,
+          }));
+        });
+        setAddModalResults(rows);
       } catch (err) {
         console.error('[StockOpnamePage] search product error:', err);
       } finally {
@@ -411,8 +422,8 @@ export function StockOpnamePage({ onToggleCreate, viewState: propViewState }) {
 
   const toggleAddModalSelect = (product) => {
     setAddModalSelected((prev) => {
-      const exists = prev.some((p) => p.id === product.id);
-      if (exists) return prev.filter((p) => p.id !== product.id);
+      const exists = prev.some((p) => p.key === product.key);
+      if (exists) return prev.filter((p) => p.key !== product.key);
       if (prev.length >= 500) return prev; // maksimal 500 produk terpilih tiap penambahan
       return [...prev, product];
     });
@@ -423,7 +434,7 @@ export function StockOpnamePage({ onToggleCreate, viewState: propViewState }) {
     setBulkAdding(true);
     try {
       await apiClient.post(`/stock-opname-documents/${activeDetailDoc.id}/bulk-add-items/`, {
-        products: addModalSelected.map((p) => ({ product: p.id })),
+        products: addModalSelected.map((p) => ({ product: p.id, variant: p.variantId || null })),
         jam_opname: addModalTime,
       });
       await fetchDocumentDetail(activeDetailDoc.id);
@@ -1201,12 +1212,12 @@ export function StockOpnamePage({ onToggleCreate, viewState: propViewState }) {
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
                   {addModalResults.map((p) => {
-                    const checked = addModalSelected.some((sel) => sel.id === p.id);
+                    const checked = addModalSelected.some((sel) => sel.key === p.key);
                     return (
-                      <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 4px', borderBottom: '1px solid #f1f5f9', cursor: 'pointer' }}>
+                      <label key={p.key} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 4px', borderBottom: '1px solid #f1f5f9', cursor: 'pointer' }}>
                         <input type="checkbox" checked={checked} onChange={() => toggleAddModalSelect(p)} />
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: '13px', fontWeight: '600', color: '#1e293b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.nama}</div>
+                          <div style={{ fontSize: '13px', fontWeight: '600', color: '#1e293b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.labelNama || p.nama}</div>
                           <div style={{ fontSize: '11px', color: '#94a3b8' }}>{p.sku ? `SKU: ${p.sku}` : 'Tanpa SKU'}</div>
                         </div>
                         <div style={{ fontSize: '12px', color: '#64748b', flexShrink: 0 }}>Stok: {p.qty_stok} {p.satuan}</div>
