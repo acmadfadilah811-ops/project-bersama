@@ -12,9 +12,10 @@ kepercayaan pelanggan. `cari_produk`/`hitung_harga_produk` (Product DB)
 TETAP ADA di modul ini (dipakai internal utk validasi Bahan/Finishing di
 buat_pesanan & endpoint external-bot/tool lama) tapi SENGAJA TIDAK
 diekspos ke AI agent WA lagi (lihat TOOL_SCHEMAS) -- gantinya
-`daftar_kategori_produk` (referensi teks per kategori) &
-`hitung_harga_pricelist` (kalkulator angka utk 4 kategori yang datanya
-terstruktur: banner/stiker/kertas_a3/kartu_nama).
+`daftar_kategori_produk` (referensi teks per kategori).
+
+2026-12-12 (instruksi user): bot TIDAK BOLEH memberi tahu total ke pelanggan
+(tugas kasir), jadi `hitung_harga_pricelist` tidak lagi diekspos ke AI.
 
 Pengecualian lain: untuk pertanyaan JELAJAH KATALOG UMUM ("ada produk apa
 saja") jawabannya juga BUKAN dump `Product` DB (itu terlalu global -- ada
@@ -57,36 +58,6 @@ TOOL_SCHEMAS = [
                     },
                 },
                 "required": [],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "hitung_harga_pricelist",
-            "description": (
-                "Hitung TOTAL harga resmi dari pricelist untuk kategori yang punya kalkulator "
-                "(lihat 'kategori_berkalkulator' dari daftar_kategori_produk) -- WAJIB dipakai kalau "
-                "pelanggan sebut qty/ukuran spesifik & minta tahu totalnya, JANGAN PERNAH "
-                "menghitung/menaksir sendiri. Kategori tanpa kalkulator: harga referensi cukup dari "
-                "teks daftar_kategori_produk -- tool ini akan menolak kategori itu."
-            ),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "kategori": {
-                        "type": "string",
-                        "description": "Slug kategori yang ada di kategori_berkalkulator (mis. banner, stiker).",
-                    },
-                    "qty": {
-                        "type": "integer",
-                        "description": "Jumlah pesanan dalam satuan kalkulator (lembar/box/pcs), atau jumlah lembar cetak utk kalkulator per m2. Default 1.",
-                        "default": 1,
-                    },
-                    "panjang": {"type": "number", "description": "WAJIB utk kalkulator per m2 (mis. banner): panjang dalam meter."},
-                    "lebar": {"type": "number", "description": "WAJIB utk kalkulator per m2 (mis. banner): lebar dalam meter."},
-                },
-                "required": ["kategori"],
             },
         },
     },
@@ -309,17 +280,12 @@ def daftar_kategori_produk(kategori=None):
 
     kategori = (kategori or '').strip()
     if not kategori:
-        try:
-            berkalkulator = list(json.loads(SystemConfig.objects.get(key='wa_kalkulator_bahan').value).keys())
-        except SystemConfig.DoesNotExist:
-            berkalkulator = []
         return {
             'ok': True,
             'kategori_tersedia': list(data.keys()),
-            'kategori_berkalkulator': berkalkulator,
             'catatan': (
-                'Panggil lagi tool ini dgn parameter kategori (salah satu slug di atas) utk detail harga. '
-                'Kategori di kategori_berkalkulator bisa dihitung totalnya lewat hitung_harga_pricelist.'
+                'Panggil lagi tool ini dgn parameter kategori (salah satu slug di atas) utk detail harga satuan. '
+                'JANGAN menghitung total: total pesanan diinformasikan kasir.'
             ),
         }
 

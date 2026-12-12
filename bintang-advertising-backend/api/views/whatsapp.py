@@ -438,8 +438,8 @@ class BaseWhatsAppWebhookView(APIView):
         order_instance = Order.objects.prefetch_related('items').get(id=order_id)
         label = "Pesanan Kakak telah masuk ke sistem kami"
 
+        # Harga & total SENGAJA tidak dikirim: itu tugas kasir (instruksi user 2026-12-12).
         item_lines = []
-        total_estimasi = 0
         for item in order_instance.items.all():
             spec_parts = []
             if item.panjang > 0 and item.lebar > 0:
@@ -447,16 +447,7 @@ class BaseWhatsAppWebhookView(APIView):
             if item.bahan:
                 spec_parts.append(item.bahan)
             spec_str = f" ({', '.join(spec_parts)})" if spec_parts else ""
-
-            price_val = item.harga_jual or 0
-            price_display = f"Rp {price_val:,}" if price_val > 0 else "Hubungi Admin"
-            price_display = price_display.replace(',', '.')
             item_lines.append(f"• *{item.jenis_produk}*{spec_str} - {tampil_qty(item.qty)}x")
-            item_lines.append(f"  └─ Est. Harga: *{price_display}*")
-            total_estimasi += price_val
-
-        total_display = f"Rp {total_estimasi:,}" if total_estimasi > 0 else "Hubungi Admin"
-        total_display = total_display.replace(',', '.')
 
         jawaban = (
             f"Terima kasih {panggilan}! {label} ✅\n\n"
@@ -464,8 +455,7 @@ class BaseWhatsAppWebhookView(APIView):
             f"_Simpan ID ini untuk melacak status pesanan Kakak._\n\n"
             f"📝 *RINCIAN PESANAN:*\n"
             + "\n".join(item_lines) + "\n\n"
-            f"💰 *TOTAL ESTIMASI: {total_display}*\n\n"
-            f"Tim kami akan segera memverifikasi pesanan Kakak. Mohon ditunggu 🙏"
+            f"Tim kami akan segera memverifikasi pesanan Kakak, dan kasir akan menginformasikan totalnya. Mohon ditunggu 🙏"
         )
         from django.db.models import Q
         items_tanpa_file = order_instance.items.filter(Q(gdrive_customer_link__isnull=True) | Q(gdrive_customer_link=''))

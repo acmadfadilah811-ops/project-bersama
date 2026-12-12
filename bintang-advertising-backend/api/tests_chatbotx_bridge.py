@@ -184,7 +184,7 @@ class ChatbotXToolSchemasTests(APITestCase):
         self.assertEqual(
             nama_tool,
             {
-                "daftar_kategori_produk", "hitung_harga_pricelist", "cek_status_pesanan",
+                "daftar_kategori_produk", "cek_status_pesanan",
                 "produk_terlaris", "produk_sesuai_budget", "cek_faq",
                 "ambil_template_form_order", "buat_pesanan", "eskalasi_admin",
             },

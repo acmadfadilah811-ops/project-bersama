@@ -25,7 +25,9 @@ import PelunasanModal from './PelunasanModal';
 import KirimIdPesananButton from './KirimIdPesananButton';
 import WaOrderItemProductSource from './WaOrderItemProductSource';
 import WaOrderList from './WaOrderList';
-import { fetchActiveProducts, fetchActivePackages, fetchHargaKatalog } from '../utils/orderCatalogPricing';
+import { fetchActiveProducts, fetchActivePackages } from '../utils/orderCatalogPricing';
+import useHargaItemNota from '../hooks/useHargaItemNota';
+import LabelHargaOtomatis from './LabelHargaOtomatis';
 import { todayISO } from '../../../utils/date';
 import { selisihPembulatan } from '../../../utils/pembulatan';
 import useMetodePembayaran from '../hooks/useMetodePembayaran';
@@ -250,7 +252,9 @@ export default function WaOrderQueue({ onToggleSidebar, sumber = 'wa', judulAntr
   // filter supaya tidak kena stale closure (menutup nilai filter/page lama)
   // -- lewat ref yang selalu diperbarui ke fungsi fetchQueue terbaru.
   const fetchQueueRef = useRef(fetchQueue);
-  fetchQueueRef.current = fetchQueue;
+  useEffect(() => {
+    fetchQueueRef.current = fetchQueue;
+  });
 
   useEffect(() => {
     setPage(1);
@@ -365,127 +369,10 @@ export default function WaOrderQueue({ onToggleSidebar, sumber = 'wa', judulAntr
     setEditItems(updated);
   };
 
-  const priceFromCatalog = (...candidates) => {
-    const validPrice = candidates
-      .map((value) => Number(value))
-      .find((value) => Number.isFinite(value) && value > 0);
-    return validPrice ?? 0;
-  };
-
-  const handlePackageChange = (index, packageId) => {
-    const selectedPackage = packages.find((item) => String(item.id) === String(packageId));
-    if (!selectedPackage) {
-      handleItemChange(index, 'paket', null);
-      return;
-    }
-    const updated = [...editItems];
-    updated[index] = {
-      ...updated[index],
-      paket: selectedPackage.id,
-      product: null,
-      variant: null,
-      jenis_produk: selectedPackage.nama,
-      harga_satuan: priceFromCatalog(
-        selectedPackage.harga_jual_online,
-        selectedPackage.harga_jual_offline,
-      ),
-      panjang: 0,
-      lebar: 0,
-    };
-    setEditItems(updated);
-  };
-
-  const handleProductChange = async (index, productId) => {
-    const product = products.find((item) => String(item.id) === String(productId));
-    if (!product) {
-      setEditItems((prev) => {
-        const updated = [...prev];
-        updated[index] = { ...updated[index], product: null, variant: null };
-        return updated;
-      });
-      return;
-    }
-    const variant = (product.variants || []).find((item) => item.pilihan_default) || product.variants?.[0];
-    const isPerM2 = product.price_type === 'per_m2';
-    const current = editItems[index]; // P x L lama dipertahankan (ganti produk tanpa hilang ukuran)
-    const panjang = isPerM2 ? (current.panjang || 1) : (current.panjang || 0);
-    const lebar = isPerM2 ? (current.lebar || 1) : (current.lebar || 0);
-    const paksaPerM2 = !isPerM2 && panjang > 0 && lebar > 0;
-    const qty = current.qty || 1;
-
-    let hargaSatuan = 0;
-    try {
-      hargaSatuan = await fetchHargaKatalog(product.id, { variantId: variant?.id, qty, panjang, lebar, paksaPerM2, nomorWa: selectedOrder?.nomor_wa });
-    } catch (err) {
-      console.error('[WaOrderQueue] Gagal hitung harga produk:', err);
-    }
-
-    setEditItems((prev) => {
-      const updated = [...prev];
-      updated[index] = {
-        ...updated[index],
-        product: product.id,
-        variant: variant?.id || null,
-        paket: null,
-        jenis_produk: variant ? `${product.nama} - ${variant.nama_varian}` : product.nama,
-        harga_satuan: hargaSatuan,
-        panjang,
-        lebar,
-      };
-      return updated;
-    });
-  };
-
-  const handleVariantChange = async (index, variantId) => {
-    const current = editItems[index];
-    const product = products.find((item) => String(item.id) === String(current.product));
-    const variant = product?.variants?.find((item) => String(item.id) === String(variantId));
-    if (!product || !variant) return;
-
-    const paksaPerM2 = product.price_type !== 'per_m2' && current.panjang > 0 && current.lebar > 0;
-    let hargaSatuan = current.harga_satuan || 0;
-    try {
-      hargaSatuan = await fetchHargaKatalog(product.id, {
-        variantId: variant.id, qty: current.qty, panjang: current.panjang, lebar: current.lebar, paksaPerM2, nomorWa: selectedOrder?.nomor_wa,
-      });
-    } catch (err) {
-      console.error('[WaOrderQueue] Gagal hitung harga varian:', err);
-    }
-
-    setEditItems((prev) => {
-      const updated = [...prev];
-      updated[index] = {
-        ...updated[index],
-        variant: variant.id,
-        jenis_produk: `${product.nama} - ${variant.nama_varian}`,
-        harga_satuan: hargaSatuan,
-      };
-      return updated;
-    });
-  };
-
-  // onBlur P x L / Qty — hitung ulang harga, apa pun price_type produknya.
-  const recalculateHargaKatalog = async (index) => {
-    const current = editItems[index];
-    if (!current?.product) return;
-    const product = products.find((item) => String(item.id) === String(current.product));
-    if (!product) return;
-    const paksaPerM2 = product.price_type !== 'per_m2' && current.panjang > 0 && current.lebar > 0;
-
-    try {
-      const hargaSatuan = await fetchHargaKatalog(product.id, {
-        variantId: current.variant, qty: current.qty, panjang: current.panjang, lebar: current.lebar, paksaPerM2, nomorWa: selectedOrder?.nomor_wa,
-      });
-      setEditItems((prev) => {
-        const updated = [...prev];
-        updated[index] = { ...updated[index], harga_satuan: hargaSatuan };
-        return updated;
-      });
-    } catch (err) {
-      // Per_m2/paksa tanpa ukuran valid, dsb — biarkan kasir isi manual, jangan timpa diam-diam.
-      console.error('[WaOrderQueue] Gagal hitung ulang harga:', err);
-    }
-  };
+  // Hitung harga item: otomatis saat nota dibuka, dan saat produk/ukuran diganti.
+  const { handlePackageChange, handleProductChange, handleVariantChange, recalculateHargaKatalog } = useHargaItemNota({
+    editItems, setEditItems, products, packages, nomorWa: selectedOrder?.nomor_wa,
+  });
 
   const getSubtotal = () => {
     return editItems.reduce((sum, item) => sum + (parseFloat(item.harga_satuan || 0) * parseFloat(item.qty || 1)), 0);
@@ -997,6 +884,7 @@ export default function WaOrderQueue({ onToggleSidebar, sumber = 'wa', judulAntr
                             <p className="mt-1 text-[9px] font-semibold text-slate-400">
                               {item.product ? 'Harga produk katalog.' : item.paket ? 'Harga paket dari master; divalidasi ulang server.' : 'Isi harga per unit'}
                             </p>
+                            <LabelHargaOtomatis status={item.hargaOtomatis} />
                           </td>
                           <td className="px-4 py-3 align-top text-right font-black text-slate-900">
                             {formatCurrency(parseFloat(item.harga_satuan || 0) * parseFloat(item.qty || 1))}

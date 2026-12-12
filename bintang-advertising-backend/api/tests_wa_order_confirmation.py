@@ -60,3 +60,13 @@ class BalasanKonfirmasiOrderTest(TestCase):
 
         self.assertIn('Pesanan Kakak telah masuk', jawaban)
         self.assertNotIn('Pesanan Anda', jawaban)
+
+    def test_konfirmasi_tidak_menyebut_harga_atau_total(self):
+        self._buat_order('ORD-TEST-0005')
+        OrderItem.objects.filter(order_id='ORD-TEST-0005').update(harga_jual=50000)
+        jawaban = self.view._bangun_balasan_konfirmasi_order('ORD-TEST-0005', 'Kak Budi', is_desain_ready=True)
+
+        self.assertNotIn('50.000', jawaban)
+        self.assertNotIn('Rp', jawaban)
+        self.assertNotIn('TOTAL', jawaban)
+        self.assertIn('kasir akan menginformasikan totalnya', jawaban)

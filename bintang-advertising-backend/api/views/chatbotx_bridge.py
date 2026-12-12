@@ -155,8 +155,8 @@ class ChatbotXToolCallView(APIView):
     """POST /api/bridge/chatbotx-tool/
 
     Body: {
-      "tool": "hitung_harga_pricelist",
-      "arguments": {"kategori": "banner", "qty": 5, "panjang": 2, "lebar": 1},
+      "tool": "daftar_kategori_produk",
+      "arguments": {"kategori": "banner"},
       "context": {"nomor": "6281234567890", "nama_pelanggan": "Budi"}
     }
 

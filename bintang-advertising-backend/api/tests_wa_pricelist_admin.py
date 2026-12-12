@@ -216,7 +216,7 @@ class WaPricelistKategoriTambahHapusTests(APITestCase):
         }, format='json')
         self.assertEqual(res.status_code, status.HTTP_200_OK, res.data)
         self.assertEqual((res.data['terstruktur'], res.data['mode'], res.data['tiers']), (True, 'qty', [5]))
-        self.assertIn('brosur', daftar_kategori_produk()['kategori_berkalkulator'])
+        self.assertIn('brosur', daftar_kategori_produk()['kategori_tersedia'])
         hasil = hitung_harga_pricelist('brosur', qty=6)
         self.assertEqual(hasil['rincian'][0]['subtotal'], 1500000)
 

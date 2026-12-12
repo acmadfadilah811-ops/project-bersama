@@ -114,7 +114,8 @@ class WALogicUnitTestCase(TestCase):
         # cari_produk/hitung_harga_produk (Product DB) -- lihat bug nyata
         # "STIKER CROMO" Rp2.020 vs pricelist Rp7.000.
         self.assertIn("daftar_kategori_produk", prompt)
-        self.assertIn("hitung_harga_pricelist", prompt)
+        self.assertNotIn("hitung_harga_pricelist", prompt)
+        self.assertIn("DILARANG KERAS menghitung", prompt)
         self.assertNotIn("cari_produk", prompt)
         self.assertNotIn("hitung_harga_produk", prompt)
         self.assertIn("buat_pesanan", prompt)
