@@ -884,7 +884,7 @@ export default function WaOrderQueue({ onToggleSidebar, sumber = 'wa', judulAntr
                             <p className="mt-1 text-[9px] font-semibold text-slate-400">
                               {item.product ? 'Harga produk katalog.' : item.paket ? 'Harga paket dari master; divalidasi ulang server.' : 'Isi harga per unit'}
                             </p>
-                            <LabelHargaOtomatis status={item.hargaOtomatis} />
+                            <LabelHargaOtomatis status={item.hargaOtomatis} ukuranAsal={item.ukuranAsal} />
                           </td>
                           <td className="px-4 py-3 align-top text-right font-black text-slate-900">
                             {formatCurrency(parseFloat(item.harga_satuan || 0) * parseFloat(item.qty || 1))}

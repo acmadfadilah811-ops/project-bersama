@@ -1,13 +1,10 @@
 import { useEffect } from 'react';
 import { fetchHargaKatalog } from '../utils/orderCatalogPricing';
 import { cocokkanProdukPesanan, pilihVarian } from '../utils/cocokkanProdukPesanan';
+import { normalisasiUkuran } from '../utils/ukuranPesanan';
 
 const hargaPertamaValid = (...kandidat) =>
   kandidat.map(Number).find((nilai) => Number.isFinite(nilai) && nilai > 0) ?? 0;
-
-// Pelanggan sering menulis ukuran dalam cm (mis. 100x50) padahal dibaca meter.
-// Ukuran sebesar ini tidak dihitung otomatis supaya harganya tidak melonjak.
-const BATAS_UKURAN_METER = 20;
 
 // Item pesanan online yang masih Rp 0 dan bisa dicoba dihitung otomatis.
 const perluDihitung = (item) =>
@@ -35,10 +32,20 @@ export default function useHargaItemNota({ editItems, setEditItems, products, pa
     if (products.length === 0) return;
     const target = editItems.filter(perluDihitung);
     if (target.length === 0) return;
-    const idTarget = new Set(target.map((item) => item.id));
-    setEditItems((prev) => prev.map((i) => (idTarget.has(i.id) ? { ...i, hargaOtomatis: 'proses' } : i)));
+    // Ukuran cm diubah ke meter dulu (hanya di form; kasir diberi label untuk memeriksa).
+    const siap = new Map(
+      target.map((item) => {
+        const ukuran = normalisasiUkuran(item.panjang, item.lebar);
+        const ubahan =
+          ukuran?.status === 'cm'
+            ? { panjang: ukuran.panjang, lebar: ukuran.lebar, ukuranAsal: ukuran.asal }
+            : {};
+        return [item.id, { ...item, ...ubahan, hargaOtomatis: 'proses', ukuranJanggal: ukuran?.status === 'janggal' }];
+      }),
+    );
+    setEditItems((prev) => prev.map((i) => siap.get(i.id) || i));
 
-    target.forEach(async (item) => {
+    siap.forEach(async (item) => {
       let isi = { hargaOtomatis: 'gagal' };
       try {
         let cocok = null;
@@ -53,7 +60,7 @@ export default function useHargaItemNota({ editItems, setEditItems, products, pa
         }
         // Produk per meter tanpa ukuran tidak ditebak (1x1 akan menyesatkan).
         const tanpaUkuran = cocok?.product.price_type === 'per_m2' && !(item.panjang > 0 && item.lebar > 0);
-        if (Math.max(item.panjang || 0, item.lebar || 0) >= BATAS_UKURAN_METER) {
+        if (item.ukuranJanggal) {
           isi = { hargaOtomatis: 'ukuran' };
         } else if (cocok && !tanpaUkuran) {
           const harga = await hitung(cocok.product, cocok.variant, item);
