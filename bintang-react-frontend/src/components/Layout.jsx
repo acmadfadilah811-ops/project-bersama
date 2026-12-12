@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useEffect, useState } from 'react';
 import LockedScreen from './LockedScreen';
 import MulaiKerjaGate from './MulaiKerjaGate';
+import MulaiKerjaBanner from './MulaiKerjaBanner';
 import apiClient from '../api/apiClient';
 import { LayoutDashboard, CalendarClock, ShoppingCart, Kanban, User, Camera, Wand2, Users } from 'lucide-react';
 import { useMenuStarfoto } from '../features/starfoto/hooks/useMenuSesiFoto';
@@ -16,7 +17,8 @@ export default function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
   const [statusTerkunci, setStatusTerkunci] = useState(null);
-  // SPV, Kordiv & Manager: menu terkunci sampai Mulai Kerja ditekan (2026-10-18/19).
+  // Staff, SPV & Kordiv: menu terkunci sampai Mulai Kerja ditekan. Manager tidak dikunci,
+  // hanya diingatkan lewat bilah Mulai Kerja supaya kehadirannya tetap tercatat (2026-12-12).
   const [gerbangMulai, setGerbangMulai] = useState({ perlu: false, statusHr: null });
   const [loading, setLoading] = useState(true);
   const [isMobileScreen, setIsMobileScreen] = useState(() => window.innerWidth < 768);
@@ -40,10 +42,11 @@ export default function Layout() {
     try {
       const response = await apiClient.get('/hr/dashboard/staff/');
       setStatusTerkunci(response.data.status_terkunci);
-      // Semua peran yang absen (staff, spv, kordiv, manager) wajib Mulai Kerja dulu.
+      // Papan kerja yang dibuka manual oleh manager ("Buka Papan") melewati gerbang.
+      const belumMulai = !response.data.absensi_hari_ini?.jam_masuk && !response.data.status_terkunci?.workspace_unlocked;
       setGerbangMulai({
-        // Papan kerja yang dibuka manual oleh manager ("Buka Papan") melewati gerbang.
-        perlu: !response.data.absensi_hari_ini?.jam_masuk && !response.data.status_terkunci?.workspace_unlocked,
+        perlu: belumMulai && peran !== 'manager',
+        ingatkan: belumMulai && peran === 'manager',
         statusHr: response.data.status_absen_hr || null,
         permintaanAkses: response.data.permintaan_akses_hr || null,
       });
@@ -106,6 +109,10 @@ export default function Layout() {
     { path: '/profile', label: 'Profil', icon: User },
   ];
 
+  const bilahMulaiKerja = gerbangMulai.ingatkan && (
+    <MulaiKerjaBanner statusAbsenHr={gerbangMulai.statusHr} onSelesai={checkStatus} />
+  );
+
   const peranLower = user?.role?.toLowerCase();
   const mobileMenu = peranLower === 'staff'
     ? mobileMenuStaff
@@ -134,6 +141,7 @@ export default function Layout() {
 
         {/* Konten Utama Layar HP */}
         <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 pb-20 scroll-smooth bg-[#F4F7FE]">
+          {bilahMulaiKerja}
           {tampilSesiFoto && <><NotifAntreanSesi /><AktifkanNotifikasi /></>}
           <Outlet />
         </div>
@@ -181,6 +189,7 @@ export default function Layout() {
         {!fullScreenFeature && <Topbar />}
         <main className={`flex-1 scroll-smooth transition-all duration-300 ${fullScreenFeature ? 'p-0' : 'p-6 md:p-8'} ${isKasir ? 'overflow-hidden' : 'overflow-y-auto'}`}>
           <div className={fullScreenFeature ? (isKasir ? 'w-full h-full' : 'w-full') : 'max-w-[1600px] mx-auto'}>
+          {bilahMulaiKerja}
           {tampilSesiFoto && <><NotifAntreanSesi /><AktifkanNotifikasi /></>}
           <Outlet />
           </div>

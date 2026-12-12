@@ -57,6 +57,17 @@ class GerbangAbsensiHRTest(APITestCase):
         self.assertEqual(res.status_code, 200)
         tanya.assert_not_called()
 
+    def test_manager_masuk_erp_tanpa_absen(self):
+        CustomUser.objects.create_user(
+            username='manager.absen', password='Rahasia123!', role='manager', email='manager.absen@uji.local',
+        )
+        with mock.patch(TANYA) as tanya:
+            res = self._login('manager.absen')
+            self.assertEqual(res.status_code, 200)
+            me = self.client.get('/api/users/me/', HTTP_AUTHORIZATION=f"Bearer {res.data['access']}", secure=True)
+        self.assertEqual(me.status_code, 200)
+        tanya.assert_not_called()
+
     def test_token_lama_ditolak_setelah_absen_pulang(self):
         self.client.force_authenticate(user=None)
         with mock.patch(TANYA, return_value=jawab('masuk')):

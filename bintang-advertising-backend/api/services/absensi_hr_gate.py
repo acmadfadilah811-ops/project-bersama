@@ -1,7 +1,8 @@
 """Gerbang absensi HR (2026-09-29): staff yang belum absen masuk di HR
 (mobile/web Horilla) -- atau sudah absen pulang -- tidak bisa membuka
 Bintang sama sekali (keputusan user: HR satu-satunya sumber absensi,
-berlaku seluruh aplikasi, owner/manager/admin bebas).
+berlaku seluruh aplikasi, owner/manager/admin bebas -- manager dibebaskan
+lagi 2026-12-12).
 
 Dipakai di tiga tempat:
   - users/views.py CustomLoginView & VerifyLoginView -- tolak login.
@@ -34,7 +35,7 @@ from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
-ROLE_WAJIB_ABSEN = frozenset({'staff', 'kasir', 'spv', 'kordiv', 'manager', 'admin_finance', 'spv_finance'})
+ROLE_WAJIB_ABSEN = frozenset({'staff', 'kasir', 'spv', 'kordiv', 'admin_finance', 'spv_finance'})
 
 DEFAULT_HR_STATUS_ABSENSI_URL = "http://horilla-hr-web-1:8000/api/attendance/status-absensi/"
 DEFAULT_HR_VALIDASI_URL = "http://horilla-hr-web-1:8000/api/attendance/validasi-mulai-kerja/"
