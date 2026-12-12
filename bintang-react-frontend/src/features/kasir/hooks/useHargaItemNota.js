@@ -5,6 +5,10 @@ import { cocokkanProdukPesanan, pilihVarian } from '../utils/cocokkanProdukPesan
 const hargaPertamaValid = (...kandidat) =>
   kandidat.map(Number).find((nilai) => Number.isFinite(nilai) && nilai > 0) ?? 0;
 
+// Pelanggan sering menulis ukuran dalam cm (mis. 100x50) padahal dibaca meter.
+// Ukuran sebesar ini tidak dihitung otomatis supaya harganya tidak melonjak.
+const BATAS_UKURAN_METER = 20;
+
 // Item pesanan online yang masih Rp 0 dan bisa dicoba dihitung otomatis.
 const perluDihitung = (item) =>
   !item.hargaOtomatis && !(Number(item.harga_satuan) > 0) && !item.paket && !String(item.id).startsWith('new-');
@@ -49,7 +53,9 @@ export default function useHargaItemNota({ editItems, setEditItems, products, pa
         }
         // Produk per meter tanpa ukuran tidak ditebak (1x1 akan menyesatkan).
         const tanpaUkuran = cocok?.product.price_type === 'per_m2' && !(item.panjang > 0 && item.lebar > 0);
-        if (cocok && !tanpaUkuran) {
+        if (Math.max(item.panjang || 0, item.lebar || 0) >= BATAS_UKURAN_METER) {
+          isi = { hargaOtomatis: 'ukuran' };
+        } else if (cocok && !tanpaUkuran) {
           const harga = await hitung(cocok.product, cocok.variant, item);
           if (Number(harga) > 0) {
             isi = {

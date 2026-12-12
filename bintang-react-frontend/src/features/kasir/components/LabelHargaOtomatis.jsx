@@ -1,6 +1,7 @@
 const TEKS = {
   proses: ['Menghitung harga…', 'text-slate-400'],
   ok: ['Dihitung otomatis, periksa dulu', 'text-emerald-600'],
+  ukuran: ['Ukuran sepertinya dalam cm, ubah ke meter dulu', 'text-rose-600'],
   gagal: ['Belum bisa dihitung otomatis, pilih produknya', 'text-amber-600'],
 };
 
