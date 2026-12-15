@@ -50,6 +50,7 @@ from .services.produk_jasa import adalah_jasa, pesan_tanpa_stok
 from .services import penerimaan_parsial
 from . import uom
 from .services.opname_selisih import harga_beli_owner
+from .services.ringkasan_mutasi_stok import jumlahkan_mutasi
 from .services.purchase_accounting import post_stock_journal
 from .services.purchase_retur_ppn import faktor_biaya_bersih, hitung_bagian_retur
 from .services.purchase_payments import PurchasePaymentError, create_purchase_payment
@@ -1911,26 +1912,7 @@ class ProductStockMovementViewSet(viewsets.ReadOnlyModelViewSet):
             s['initial'] = float(initial_val)
             
             # Jumlahkan mutasi selama periode
-            in_qty = 0.0
-            out_qty = 0.0
-            sales_qty = 0.0
-            return_qty = 0.0
-            
-            for m in s['movements_during']:
-                qty = float(m.qty)
-                if m.tipe in ('masuk', 'produksi'):
-                    in_qty += qty
-                elif m.tipe == 'keluar':
-                    out_qty += qty
-                elif m.tipe == 'penjualan':
-                    sales_qty += qty
-                elif m.tipe == 'pengembalian':
-                    return_qty += qty
-                    
-            s['in'] = in_qty
-            s['out'] = out_qty
-            s['sales'] = sales_qty
-            s['returnStock'] = return_qty
+            s.update(jumlahkan_mutasi(s['movements_during']))
             
             # Tentukan sisa stok (Sisa)
             if s['movements_during']:

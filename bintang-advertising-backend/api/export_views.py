@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.negotiation import DefaultContentNegotiation
 from .models import Order, InventoryItem, JobBoard, Contact
 from .qty_format import qty_json, tampil_qty
+from .services.ringkasan_mutasi_stok import jumlahkan_mutasi
 from .customer_models import Customer
 from django.utils import timezone
 
@@ -589,26 +590,7 @@ class ExportStockMovementView(APIView):
 
                 s['initial'] = float(initial_val)
 
-                in_qty = 0.0
-                out_qty = 0.0
-                sales_qty = 0.0
-                return_qty = 0.0
-
-                for m in s['movements_during']:
-                    qty = float(m.qty)
-                    if m.tipe in ('masuk', 'produksi'):
-                        in_qty += qty
-                    elif m.tipe == 'keluar':
-                        out_qty += qty
-                    elif m.tipe == 'penjualan':
-                        sales_qty += qty
-                    elif m.tipe == 'pengembalian':
-                        return_qty += qty
-
-                s['in'] = in_qty
-                s['out'] = out_qty
-                s['sales'] = sales_qty
-                s['returnStock'] = return_qty
+                s.update(jumlahkan_mutasi(s['movements_during']))
 
                 if s['movements_during']:
                     sisa_val = s['movements_during'][-1].stok_akhir
