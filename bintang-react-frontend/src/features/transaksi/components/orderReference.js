@@ -25,9 +25,13 @@ function shortSuffix(raw) {
   return parts[parts.length - 1] || raw;
 }
 
+// Nomor baru (2026-12-15): ORD-<kode unit>-<DDMMYYYY>-<urutan>. Sudah ringkas dan unik, tampil utuh.
+const NOMOR_BARU = /^\d{2}-\d{8}-\d{3,}$/;
+
 export function formatOrderReference(orderOrId, category) {
   const raw = rawOrderId(orderOrId);
   if (!raw) return '';
+  if (NOMOR_BARU.test(raw)) return `ORD-${raw}`;
   const code = CATEGORY_CODES[category] || 'ORDER';
   return `${code}-${shortSuffix(raw)}`;
 }

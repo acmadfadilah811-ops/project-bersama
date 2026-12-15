@@ -17,13 +17,13 @@ Catatan penting soal desain (jangan diubah tanpa alasan kuat):
   OrderActivityLog + notifikasi WA ke admin (lihat _proses_pesan_masuk di
   views/whatsapp.py) — admin yang memicu retur() manual dari dashboard.
 """
-import uuid
 from decimal import Decimal
 
 from django.db import transaction
 from django.utils import timezone
 
 from ..models import Contact, JobBoard, Order, OrderActivityLog, OrderItem, TahapProses
+from .nomor_order import nomor_order_baru
 
 
 class BatalkanOrderError(Exception):
@@ -240,7 +240,7 @@ def buat_order_dari_items(nomor_wa, nama_kontak, nama_order, items, raw_detail='
         contact.last_order = timezone.localdate()
         contact.save()
 
-        order_id = f"ORD-{timezone.now().strftime('%Y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
+        order_id = nomor_order_baru()
         order = Order.objects.create(
             id=order_id,
             nomor_wa=contact.nomor_wa,

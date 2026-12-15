@@ -218,11 +218,9 @@ class Contact(models.Model):
 # 5. MANAJEMEN PESANAN (INDUK / INVOICE)
 # ---------------------------------------------------------
 def _generate_order_id():
-    """Auto-generate ID order: ORD-YYYYMMDD-XXXX"""
-    from django.utils import timezone
-    today    = timezone.now().strftime('%Y%m%d')
-    short_id = uuid.uuid4().hex[:4].upper()
-    return f'ORD-{today}-{short_id}'
+    """ID order baru: ORD-<kode unit>-<DDMMYYYY>-<urutan> (lihat services/nomor_order.py)."""
+    from .services.nomor_order import nomor_order_baru
+    return nomor_order_baru()
 
 class Order(models.Model):
     STATUS_GLOBAL_CHOICES = (
@@ -237,6 +235,7 @@ class Order(models.Model):
     )
 
     id = models.CharField(max_length=50, primary_key=True, default=_generate_order_id)
+    idempotency_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)  # checkout kasir, cegah order ganda
     waktu = models.DateTimeField(default=timezone.now, db_index=True)
     
     # Hubungkan ke model Contact (Foreign Key lebih baik, tapi pakai CharField juga tidak masalah jika existingnya begitu)

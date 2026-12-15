@@ -328,6 +328,7 @@ class OrderViewSet(viewsets.ModelViewSet):
         from django.contrib.auth import get_user_model
         from ..product_models import Product, ProductVariant, ProductStockMovement
         from ..services.package_sales import resolve_package_for_sale
+        from ..services.nomor_order import nomor_order_baru
         from .. import pos_settings, stock_fifo
         from ..services.addon_sales import apply_addons, resolve_addons
         from accounting.services.order_posting import (
@@ -346,9 +347,10 @@ class OrderViewSet(viewsets.ModelViewSet):
             return Response({'error': 'idempotency_key UUID wajib diisi.'},
                             status=status.HTTP_400_BAD_REQUEST)
 
-        # ID deterministik membuat klik ulang/timeout tidak menciptakan order kedua.
-        order_id = f'POS-ORD-{checkout_key.hex.upper()}'
-        existing = Order.objects.filter(pk=order_id).first()
+        # Kunci idempotensi membuat klik ulang/timeout tidak menciptakan order kedua. Order lama ber-ID
+        # 'POS-ORD-<kunci>' tetap dikenali supaya retry saat peralihan format tidak menggandakan order.
+        existing = Order.objects.filter(
+            Q(idempotency_key=checkout_key) | Q(pk=f'POS-ORD-{checkout_key.hex.upper()}')).first()
         if existing:
             return Response(OrderSerializer(existing, context={'request': request}).data,
                             status=status.HTTP_200_OK)
@@ -450,8 +452,10 @@ class OrderViewSet(viewsets.ModelViewSet):
             metode_diskon, kupon_kode = 'tidak_ada', ''
             diskon_manual = None
 
+        unit_kasir_id = getattr(request.user, 'unit_bisnis_id', None) or None
         order = Order.objects.create(
-            id=order_id,
+            id=nomor_order_baru(unit_kasir_id),
+            idempotency_key=checkout_key,
             nama=nama,
             nomor_wa=nomor_wa,
             sumber='pos',
@@ -470,7 +474,7 @@ class OrderViewSet(viewsets.ModelViewSet):
             # Pesanan kasir milik unit kasir (2026-10-21): sebelumnya ikut unit karyawan
             # "Dilayani oleh", jadi pesanan StarFoto yang dilayani staff Advertising hilang
             # dari layar kasir StarFoto. Kasir tanpa unit (owner/admin) tetap ikut pelayan.
-            unit_bisnis_id=getattr(request.user, 'unit_bisnis_id', None) or None,
+            unit_bisnis_id=unit_kasir_id,
         )
         order._current_user = request.user
 
