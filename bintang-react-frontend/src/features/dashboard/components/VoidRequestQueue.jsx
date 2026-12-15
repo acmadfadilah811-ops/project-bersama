@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { ShieldAlert, Check, X } from 'lucide-react';
 import apiClient from '../../../api/apiClient';
+import RincianVoidModal from './RincianVoidModal';
 
 /**
  * Antrean persetujuan void request POS + Pesanan (Order) -- dipakai
@@ -24,6 +25,7 @@ export default function VoidRequestQueue() {
   const [voidActionLoading, setVoidActionLoading] = useState(null);
   const [rejectingId, setRejectingId] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [rincianReq, setRincianReq] = useState(null);
 
   const fetchQueue = useCallback(async () => {
     try {
@@ -125,9 +127,14 @@ export default function VoidRequestQueue() {
             <div key={req.id} className="bg-white rounded-lg border border-slate-200 p-2.5 space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="font-mono text-xs font-bold text-indigo-700">
+                  <button
+                    type="button"
+                    onClick={() => setRincianReq(req)}
+                    title="Lihat rincian"
+                    className="font-mono text-xs font-bold text-indigo-700 underline decoration-dotted underline-offset-2 hover:text-indigo-900"
+                  >
                     {req._tipe === 'order' ? req.order_nama : req.sale_nomor}
-                  </span>
+                  </button>
                   <span className="ml-1.5 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-slate-100 text-slate-500">
                     {req._tipe === 'order' ? 'Pesanan' : 'POS'}
                   </span>
@@ -186,6 +193,7 @@ export default function VoidRequestQueue() {
           ))
         )}
       </div>
+      {rincianReq && <RincianVoidModal req={rincianReq} onClose={() => setRincianReq(null)} />}
     </div>
   );
 }
