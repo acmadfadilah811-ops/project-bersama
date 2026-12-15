@@ -1992,7 +1992,8 @@ def rpt_pembayaran_lunas(params):
 
 @report('pembayaran-belum-lunas', 'Pembayaran yang belum lunas', [
     ('no_pesanan', 'No. Pesanan', 'text'), ('tanggal', 'Tanggal', 'date'),
-    ('waktu', 'Waktu Pesanan', 'text'), ('sumber_pesanan', 'Sumber Pesanan', 'text'),
+    ('waktu', 'Waktu Pesanan', 'text'), ('jatuh_tempo', 'Jatuh Tempo', 'date'),
+    ('sumber_pesanan', 'Sumber Pesanan', 'text'),
     ('pelanggan', 'Pelanggan', 'text'), ('id_pelanggan', 'ID Pelanggan', 'text'),
     ('cara_pembayaran', 'Cara Pembayaran', 'text'),
     ('total_penjualan', 'Total Penjualan', 'money'),
@@ -2015,6 +2016,7 @@ def rpt_pembayaran_belum_lunas(params):
             'no_pesanan': str(o.id),
             'tanggal': o.waktu.date().isoformat() if o.waktu else '',
             'waktu': o.waktu.strftime('%Y-%m-%d %H:%M') if o.waktu else '',
+            'jatuh_tempo': o.jatuh_tempo.isoformat() if o.jatuh_tempo else '',
             'sumber_pesanan': (o.get_sumber_display() if hasattr(o, 'get_sumber_display') else (o.sumber or '')),
             'pelanggan': o.nama or '', 'id_pelanggan': o.nomor_wa or '',
             'cara_pembayaran': (latest_by_order.get(o.pk).metode_pembayaran if o.pk in latest_by_order else o.metode_pembayaran) or '',

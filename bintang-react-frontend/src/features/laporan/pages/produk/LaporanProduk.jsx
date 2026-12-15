@@ -17,6 +17,7 @@ import {
 import { Dropdown, DateRangePicker } from '../../../transaksi/components/TransactionScaffold';
 import { PRODUK_REPORTS } from './reportList';
 import apiClient from '../../../../api/apiClient';
+import LaporanKelompok from '../pembayaran/LaporanKelompok';
 
 /** Format nilai baris sesuai `type` kolom yang dikirim backend. */
 /** 'total_penjualan' -> 'Total Penjualan' (label ringkasan turunan). */
@@ -1297,7 +1298,7 @@ function LaporanDetail({ report, collapsed, onExpand }) {
         {loading && !report.unavailable && (
           <div className="text-[13px] text-slate-400 px-1 animate-pulse">Memuat data laporan…</div>
         )}
-        {effectiveSummary && !report.unavailable &&
+        {effectiveSummary && !report.unavailable && report.tampilan !== 'kelompok' &&
           (effectiveSummary.type === 'list' ? (
             <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
               <div className="text-[13px] font-semibold text-slate-600 px-3 py-2.5 bg-slate-50 border-b border-slate-200">
@@ -1355,7 +1356,9 @@ function LaporanDetail({ report, collapsed, onExpand }) {
             <LabaRugiTable sections={fetched.labaRugi || report.labaRugi} />
           </div>
         ) : (
-          !report.hideTable && (
+          report.tampilan === 'kelompok' ? (
+            <LaporanKelompok rows={fetched.rows} loading={loading} />
+          ) : !report.hideTable && (
             <ReportTable
               columns={report.columns}
               groups={report.groups}

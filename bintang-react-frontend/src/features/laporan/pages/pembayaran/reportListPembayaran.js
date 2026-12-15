@@ -53,6 +53,7 @@ export const PEMBAYARAN_REPORTS = [
     dataSource: 'pembayaran-belum-lunas',
     label: 'Pembayaran yang belum lunas',
     dateMode: 'none',
+    tampilan: 'kelompok', // per pelanggan: Ringkasan + tabel pesanan (LaporanKelompok.jsx)
     toolbar: TB,
     summary: {
       title: 'Ringkasan',
