@@ -1190,7 +1190,7 @@ function LaporanDetail({ report, collapsed, onExpand }) {
       {/* Header judul + toolbar. Panel terbuka: judul di baris atas sendiri
           (basis-full), toolbar di bawah. Panel disembunyikan: satu baris. */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 border-b border-slate-100 bg-white">
-        <div className={`flex items-center gap-2 min-w-0 ${collapsed ? '' : 'basis-full'}`}>
+        <div className={`flex items-center gap-2 min-w-0 ${collapsed || report.tampilan === 'kelompok' ? '' : 'basis-full'}`}>
           {collapsed && (
             <button
               type="button"

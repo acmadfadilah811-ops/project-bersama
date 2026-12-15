@@ -44,8 +44,8 @@ function kelompokkan(rows) {
     .sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
 }
 
-const TH = 'text-left font-semibold text-slate-700 px-3 py-2 border border-slate-200 bg-white';
-const TD = 'px-3 py-2 border border-slate-200 text-slate-600';
+const TH = 'text-left font-bold text-slate-900 px-3 py-2.5 border border-slate-200 bg-white';
+const TD = 'px-3 py-2.5 border border-slate-200 text-slate-700';
 
 export default function LaporanKelompok({ rows, loading }) {
   const navigate = useNavigate();
@@ -64,13 +64,13 @@ export default function LaporanKelompok({ rows, loading }) {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="text-[12px]">
       {kelompok.map((g) => (
-        <section key={g.nama} className="text-[13px]">
-          <h3 className="text-[13px] font-semibold text-slate-700 uppercase mb-2">{g.nama}</h3>
+        <section key={g.nama} className="pt-6 pb-8 border-b border-slate-200 first:pt-1 last:border-b-0">
+          <h3 className="text-[12px] text-slate-700 uppercase mb-3">{g.nama}</h3>
 
-          <div className="border border-slate-200 rounded-lg bg-slate-50/60 p-3 mb-4">
-            <p className="text-slate-600 mb-2">Ringkasan</p>
+          <div className="border border-slate-200 rounded-lg bg-slate-100/70 p-3 mb-5">
+            <p className="text-slate-600 mb-2.5">Ringkasan</p>
             <table className="w-full border-collapse bg-white">
               <thead>
                 <tr>
