@@ -150,7 +150,7 @@ class SalesReportExtensionTests(APITestCase):
         due_sales = self.client.get('/api/reports/penjualan-hutang-jatuh-tempo/').data
         self.assertEqual(due_sales['rows'][0]['no_pesanan'], self.order.id)
 
-    def test_pembayaran_belum_lunas_bisa_dicari_berdasarkan_no_pesanan(self):
+    def test_pembayaran_belum_lunas_bisa_dicari_berdasarkan_no_pesanan_atau_nama(self):
         order_lain = Order.objects.create(
             nomor_wa='0811122233', nama='Pelanggan Lain', status_global='selesai',
             total_harga=30000, sisa_tagihan=15000, dp_dibayar=15000, metode_pembayaran='kredit',
@@ -167,6 +167,10 @@ class SalesReportExtensionTests(APITestCase):
 
         hasil_cari = self.client.get(f'/api/reports/pembayaran-belum-lunas/?search={self.order.id}').data['rows']
         self.assertEqual([r['no_pesanan'] for r in hasil_cari], [str(self.order.id)])
+
+        # Pencarian juga mencocokkan nama pelanggan, tidak cuma No. Pesanan.
+        hasil_cari_nama = self.client.get('/api/reports/pembayaran-belum-lunas/?search=Laporan').data['rows']
+        self.assertEqual([r['no_pesanan'] for r in hasil_cari_nama], [str(self.order.id)])
 
         kosong = self.client.get('/api/reports/pembayaran-belum-lunas/?search=TIDAK-ADA-999').data['rows']
         self.assertEqual(kosong, [])

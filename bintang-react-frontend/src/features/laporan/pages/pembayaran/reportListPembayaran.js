@@ -54,7 +54,7 @@ export const PEMBAYARAN_REPORTS = [
     label: 'Pembayaran yang belum lunas',
     dateMode: 'none',
     tampilan: 'kelompok', // per pelanggan: Ringkasan + tabel pesanan (LaporanKelompok.jsx)
-    toolbar: { paket: false, cari: true, cariPlaceholder: 'Cari No. Pesanan' },
+    toolbar: { paket: false, cari: true, cariPlaceholder: 'Cari No. Pesanan / Nama Pelanggan' },
     summary: {
       title: 'Ringkasan',
       columns: [
