@@ -150,6 +150,27 @@ class SalesReportExtensionTests(APITestCase):
         due_sales = self.client.get('/api/reports/penjualan-hutang-jatuh-tempo/').data
         self.assertEqual(due_sales['rows'][0]['no_pesanan'], self.order.id)
 
+    def test_pembayaran_belum_lunas_bisa_dicari_berdasarkan_no_pesanan(self):
+        order_lain = Order.objects.create(
+            nomor_wa='0811122233', nama='Pelanggan Lain', status_global='selesai',
+            total_harga=30000, sisa_tagihan=15000, dp_dibayar=15000, metode_pembayaran='kredit',
+            dilayani_oleh=self.user,
+        )
+        OrderItem.objects.create(
+            order=order_lain, jenis_produk='Produk Laporan', product=self.product, qty=1, harga_jual=30000,
+        )
+
+        tanpa_pencarian = self.client.get('/api/reports/pembayaran-belum-lunas/').data['rows']
+        self.assertEqual(
+            {r['no_pesanan'] for r in tanpa_pencarian}, {str(self.order.id), str(order_lain.id)},
+        )
+
+        hasil_cari = self.client.get(f'/api/reports/pembayaran-belum-lunas/?search={self.order.id}').data['rows']
+        self.assertEqual([r['no_pesanan'] for r in hasil_cari], [str(self.order.id)])
+
+        kosong = self.client.get('/api/reports/pembayaran-belum-lunas/?search=TIDAK-ADA-999').data['rows']
+        self.assertEqual(kosong, [])
+
     def test_laporan_pengembalian_hanya_memakai_retur_dikonfirmasi(self):
         self.order.email_pelanggan = 'laporan@example.test'
         self.order.save(update_fields=['email_pelanggan'])

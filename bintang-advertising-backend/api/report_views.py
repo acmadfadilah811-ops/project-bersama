@@ -2012,6 +2012,8 @@ def rpt_pembayaran_belum_lunas(params):
         sisa = _num(o.sisa_tagihan)
         if sisa <= 0:
             continue
+        if params['search'] and params['search'].lower() not in str(o.id).lower():
+            continue
         rows.append({
             'no_pesanan': str(o.id),
             'tanggal': o.waktu.date().isoformat() if o.waktu else '',
