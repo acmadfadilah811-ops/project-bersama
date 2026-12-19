@@ -66,7 +66,11 @@ class POSSaleViewSet(viewsets.ModelViewSet):
         if date_to:
             qs = qs.filter(created_at__date__lte=date_to)
         if search:
-            qs = qs.filter(Q(nomor__icontains=search) | Q(catatan__icontains=search))
+            # Pencarian juga mencocokkan nama pelanggan, tidak cuma nomor/catatan
+            # (konsisten dengan pencarian di Laporan Pembayaran, 2026-12-19).
+            qs = qs.filter(
+                Q(nomor__icontains=search) | Q(catatan__icontains=search) | Q(pelanggan__nama__icontains=search)
+            )
 
         # Pembatasan visibilitas dari Pengaturan POS. Diterapkan di server agar
         # tidak bisa dilewati; pemilik/manajer tetap melihat semuanya.

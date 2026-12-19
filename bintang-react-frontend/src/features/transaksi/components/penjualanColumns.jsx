@@ -12,7 +12,11 @@ export default function getPenjualanColumns({
     {
       key: 'no',
       label: 'No. Pesanan',
-      render: (row) => (
+      render: (row) => row.sumber === 'pos' ? (
+        // Transaksi POS lunas (2026-12-19): tidak ada OrderDetail untuk ini,
+        // jadi tidak diklik -- cukup tampilkan nomor nota POS apa adanya.
+        <span className="font-mono font-bold text-slate-500">{row.nomor}</span>
+      ) : (
         <button
           type="button"
           onClick={() => {
@@ -39,7 +43,18 @@ export default function getPenjualanColumns({
       },
     },
     { key: 'jatuhTempo', label: 'Jatuh Tempo', render: (row) => <span className="text-slate-500">{row.jatuh_tempo || '-'}</span> },
-    { key: 'pelanggan', label: 'Pelanggan', render: (row) => <span className="font-semibold text-slate-700">{row.nama}</span> },
+    {
+      key: 'pelanggan',
+      label: 'Pelanggan',
+      render: (row) => (
+        <span className="font-semibold text-slate-700 inline-flex items-center gap-1.5">
+          {row.nama}
+          {row.sumber === 'pos' && (
+            <span className="px-1.5 py-0.5 text-[9px] font-bold rounded-full bg-blue-50 text-blue-600 border border-blue-100">POS</span>
+          )}
+        </span>
+      ),
+    },
     { key: 'kodePelanggan', label: 'Kode Pelanggan', render: (row) => <span className="font-mono text-slate-400">{row.kode_pelanggan || '-'}</span> },
     { key: 'tujuan', label: 'Tujuan Pengiriman', render: (row) => <span className="truncate max-w-[150px] block text-slate-500" title={row.alamat_pelanggan}>{row.alamat_pelanggan || '-'}</span> },
     { key: 'total', label: 'Total', render: (row) => <span className="font-bold text-slate-800">Rp {row.total_harga?.toLocaleString('id-ID')}</span> },

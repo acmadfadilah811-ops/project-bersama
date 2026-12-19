@@ -1237,6 +1237,13 @@ function CustomerSupplierInner() {
                     return (
                       <div
                         key={grp.id}
+                        // Klik kartu = lompat ke tab Pelanggan tersaring tipe ini
+                        // (permintaan user 2026-12-19): sebelumnya cuma angka
+                        // jumlah pelanggan, tidak bisa dibuka lihat daftarnya.
+                        onClick={() => {
+                          setSelectedGroupFilter(grp.nama);
+                          navigate('/customer-supplier/customer');
+                        }}
                         style={{
                           background: '#ffffff',
                           border: '1px solid #e2e8f0',
@@ -1247,7 +1254,8 @@ function CustomerSupplierInner() {
                           justifyContent: 'space-between',
                           position: 'relative',
                           boxShadow: '0 1px 3px rgba(0, 0, 0, 0.05)',
-                          opacity: grp.is_active ? 1 : 0.7
+                          opacity: grp.is_active ? 1 : 0.7,
+                          cursor: 'pointer',
                         }}
                       >
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>

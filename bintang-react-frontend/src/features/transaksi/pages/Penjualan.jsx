@@ -8,9 +8,31 @@ import ImportStatusModal from '../components/ImportStatusModal';
 import OrderDetail from '../components/OrderDetail';
 import ReturnOrderDetail from '../components/ReturnOrderDetail';
 import apiClient from '../../../api/apiClient';
+import { fetchAllPages } from '../../../utils/paginatedApi';
 import { formatOrderReference, normalizeOrderSearch } from '../components/orderReference';
 import getPenjualanColumns from '../components/penjualanColumns';
 import { hasActiveReturn } from '../components/penjualanHelpers';
+
+// Transaksi POS yang sudah lunas (2026-12-19, permintaan user): sebelumnya
+// halaman ini cuma membaca Order, jadi penjualan kasir langsung tidak pernah
+// muncul di "Penjualan". POS tidak punya sisa_tagihan/DP -- lunas di muka
+// saat checkout -- jadi selalu dipetakan ke status 'selesai', sisa 0.
+function mapPosSaleToRow(sale) {
+  return {
+    sumber: 'pos',
+    id: `pos-${sale.id}`,
+    waktu: sale.created_at,
+    jatuh_tempo: null,
+    nama: sale.pelanggan_name || 'Pelanggan Umum',
+    kode_pelanggan: '-',
+    alamat_pelanggan: '-',
+    total_harga: Number(sale.total || 0),
+    sisa_tagihan: 0,
+    status_global: 'selesai',
+    dp_dibayar: Number(sale.total || 0),
+    catatan_pelanggan: '',
+  };
+}
 
 // DateRangePicker (TransactionScaffold) baca r[dateKey], default 'tanggal' --
 // field itu tidak pernah ada di baris Order (field aslinya `waktu`), jadi
@@ -84,9 +106,12 @@ export default function Penjualan({ initialTab = 'butuh-diproses' }) {
   const fetchOrders = useCallback(async (query = searchQuery) => {
     setLoading(true);
     try {
-      const res = await apiClient.get(`/orders/?search=${encodeURIComponent(normalizeOrderSearch(query))}`);
-      const rows = Array.isArray(res.data) ? res.data : (res.data?.results || []);
-      setOrders(rows);
+      const [orderRes, posSales] = await Promise.all([
+        apiClient.get(`/orders/?search=${encodeURIComponent(normalizeOrderSearch(query))}`),
+        fetchAllPages('/pos/sales/', { params: { status: 'paid', search: query.trim() || undefined } }),
+      ]);
+      const orderRows = Array.isArray(orderRes.data) ? orderRes.data : (orderRes.data?.results || []);
+      setOrders([...orderRows, ...posSales.map(mapPosSaleToRow)]);
     } catch (err) {
       console.error('Gagal mengambil data pesanan:', err);
     } finally {
