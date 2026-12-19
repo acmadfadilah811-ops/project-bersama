@@ -77,7 +77,7 @@ class MaterialRequisitionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixi
 
     @action(detail=True, methods=['post'])
     def siapkan(self, request, pk=None):
-        err, hasil = self._aksi(svc.siapkan, request.data.get('qty_disiapkan'))
+        err, hasil = self._aksi(svc.siapkan, request.data.get('qty_disiapkan'), request.data.get('konversi'))
         if err:
             return err
         req, peringatan = hasil

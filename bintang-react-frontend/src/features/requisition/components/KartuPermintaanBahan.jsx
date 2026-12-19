@@ -4,17 +4,27 @@ import { uiConfirm } from '../../../utils/dialog';
 
 const WARNA_STATUS = {
   diajukan: 'bg-amber-100 text-amber-800',
-  disetujui: 'bg-blue-100 text-blue-800',
+  disetujui_spv: 'bg-sky-100 text-sky-800',
+  disetujui_finance: 'bg-violet-100 text-violet-800',
+  disetujui_owner: 'bg-blue-100 text-blue-800',
   disiapkan: 'bg-indigo-100 text-indigo-800',
   diterima: 'bg-emerald-100 text-emerald-800',
   ditolak: 'bg-red-100 text-red-800',
   batal: 'bg-slate-200 text-slate-600',
 };
 
+// Label tombol "Setujui" berbeda tiap tahap alur berjenjang (2026-12-19):
+// Kordiv -> Supervisor -> SPV Finance -> Owner -> gudang memproses pengadaan.
+const LABEL_SETUJUI_PER_TAHAP = {
+  diajukan: 'Setujui (Supervisor)',
+  disetujui_spv: 'Teruskan ke Owner',
+  disetujui_finance: 'Setujui Final (Owner)',
+};
+
 const LABEL_AKSI = {
   setujui: { teks: 'Setujui', gaya: 'bg-emerald-600 hover:bg-emerald-700 text-white', panel: true },
   tolak: { teks: 'Tolak', gaya: 'border border-red-300 text-red-700 hover:bg-red-50', panel: true },
-  siapkan: { teks: 'Tandai Disiapkan', gaya: 'bg-indigo-600 hover:bg-indigo-700 text-white', panel: true },
+  siapkan: { teks: 'Proses Pengadaan', gaya: 'bg-indigo-600 hover:bg-indigo-700 text-white', panel: true },
   terima: { teks: 'Sudah Diterima', gaya: 'bg-emerald-600 hover:bg-emerald-700 text-white', panel: false },
   batalkan: { teks: 'Batalkan', gaya: 'border border-slate-300 text-slate-600 hover:bg-slate-100', panel: false },
 };
@@ -98,7 +108,7 @@ export default function KartuPermintaanBahan({ permintaan: p, sibuk, onAksi }) {
                 onClick={() => klik(nama)}
                 className={`px-3 py-1 text-xs font-semibold rounded-lg disabled:opacity-50 ${LABEL_AKSI[nama].gaya}`}
               >
-                {LABEL_AKSI[nama].teks}
+                {nama === 'setujui' ? (LABEL_SETUJUI_PER_TAHAP[p.status] || LABEL_AKSI[nama].teks) : LABEL_AKSI[nama].teks}
               </button>
             ))}
           </div>

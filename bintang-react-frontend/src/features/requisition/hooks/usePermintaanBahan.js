@@ -3,7 +3,7 @@ import { notify, notifyApiError, notifySuccess } from '../../../utils/notify';
 import { buatPermintaan, jalankanAksi, listPermintaan } from '../services/requisitionApi';
 
 const AKSI_TINDAKAN = ['setujui', 'tolak', 'siapkan', 'terima'];
-const STATUS_AKTIF = ['diajukan', 'disetujui', 'disiapkan'];
+const STATUS_AKTIF = ['diajukan', 'disetujui_spv', 'disetujui_finance', 'disetujui_owner', 'disiapkan'];
 
 export const TAB = {
   perlu: { label: 'Perlu Tindakan', cocok: (p) => p.aksi.some((a) => AKSI_TINDAKAN.includes(a)) },
@@ -14,7 +14,7 @@ export const TAB = {
 const PESAN_BERHASIL = {
   setujui: 'Permintaan disetujui.',
   tolak: 'Permintaan ditolak.',
-  siapkan: 'Bahan ditandai sudah disiapkan.',
+  siapkan: 'Pengadaan bahan diproses.',
   terima: 'Bahan ditandai sudah diterima.',
   batalkan: 'Permintaan dibatalkan.',
 };

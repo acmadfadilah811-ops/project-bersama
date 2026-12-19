@@ -1,5 +1,6 @@
 """Uji Permintaan Bahan (Material Requisition): izin per role, cakupan data,
-alur status, dan bukti bahwa alur ini TIDAK menyentuh stok maupun jurnal."""
+alur persetujuan berjenjang (Kordiv -> Supervisor -> SPV Finance -> Owner ->
+gudang), dan bukti bahwa alur ini TIDAK menyentuh stok maupun jurnal."""
 from decimal import Decimal
 
 from rest_framework.test import APITestCase
@@ -22,6 +23,7 @@ class RequisitionBase(APITestCase):
         self.manager = _user('mr_manager', 'manager')
         self.admin = _user('mr_admin', 'admin')
         self.spv = _user('mr_spv', 'spv')
+        self.spv_finance = _user('mr_spvfin', 'spv_finance')
         self.kordiv = _user('mr_kordiv', 'kordiv', atasan=self.spv, divisi=self.divisi)
         self.kordiv_lain = _user('mr_kordiv_lain', 'kordiv')          # bukan bawahan spv
         self.spv_lain = _user('mr_spv_lain', 'spv')
@@ -44,9 +46,22 @@ class RequisitionBase(APITestCase):
         self.client.force_authenticate(user)
         return self.client.post(f'{URL}{req_id}/{aksi}/', data or {}, format='json')
 
-    def _req_disetujui(self):
-        rid = self._buat().json()['id']
+    def _req_disetujui_spv(self, items=None, **extra):
+        """Baru lolos tahap Supervisor (menunggu SPV Finance)."""
+        rid = self._buat(items=items, **extra).json()['id']
         self._aksi(self.spv, rid, 'setujui')
+        return rid
+
+    def _req_disetujui_finance(self, items=None, **extra):
+        """Lolos Supervisor + SPV Finance (menunggu Owner)."""
+        rid = self._req_disetujui_spv(items=items, **extra)
+        self._aksi(self.spv_finance, rid, 'setujui')
+        return rid
+
+    def _req_disetujui(self, items=None, **extra):
+        """Lolos seluruh tahap (Supervisor + Finance + Owner) -- siap diproses gudang."""
+        rid = self._req_disetujui_finance(items=items, **extra)
+        self._aksi(self.owner, rid, 'setujui')
         return rid
 
 
@@ -130,9 +145,9 @@ class AlurPersetujuanTests(RequisitionBase):
         r = self._aksi(self.spv, rid, 'setujui')
         self.assertEqual(r.status_code, 200, r.content)
         d = r.json()
-        self.assertEqual(d['status'], 'disetujui')
+        self.assertEqual(d['status'], 'disetujui_spv')
         self.assertEqual([Decimal(i['qty_disetujui']) for i in d['items']], [Decimal('2'), Decimal('50')])
-        self.assertEqual(d['disetujui_oleh_nama'], self.spv.username)
+        self.assertEqual(d['disetujui_spv_oleh_nama'], self.spv.username)
 
     def test_kordiv_tidak_bisa_menyetujui_miliknya_403(self):
         rid = self._buat().json()['id']
@@ -171,11 +186,55 @@ class AlurPersetujuanTests(RequisitionBase):
         self.assertEqual(r.json()['status'], 'ditolak')
         self.assertEqual(r.json()['catatan_penolakan'], 'Stok gudang menipis')
 
-    def test_tidak_bisa_setujui_dua_kali(self):
+    def test_spv_tidak_bisa_bertindak_lagi_setelah_tahapnya_lewat(self):
+        # Setelah SPV menyetujui, tahap berikutnya butuh SPV Finance -- SPV
+        # (bukan override Owner/Manager) tidak berwenang lagi di tahap ini.
         rid = self._buat().json()['id']
         self._aksi(self.spv, rid, 'setujui')
-        self.assertEqual(self._aksi(self.spv, rid, 'setujui').status_code, 400)
-        self.assertEqual(self._aksi(self.spv, rid, 'tolak', {'alasan': 'x'}).status_code, 400)
+        self.assertEqual(self._aksi(self.spv, rid, 'setujui').status_code, 403)
+        self.assertEqual(self._aksi(self.spv, rid, 'tolak', {'alasan': 'x'}).status_code, 403)
+
+    def test_finance_tidak_bisa_mendahului_spv(self):
+        rid = self._buat().json()['id']
+        self.assertEqual(self._aksi(self.spv_finance, rid, 'setujui').status_code, 403)
+
+    def test_finance_meneruskan_ke_owner(self):
+        rid = self._req_disetujui_spv()
+        r = self._aksi(self.spv_finance, rid, 'setujui')
+        self.assertEqual(r.status_code, 200, r.content)
+        d = r.json()
+        self.assertEqual(d['status'], 'disetujui_finance')
+        self.assertEqual(d['disetujui_finance_oleh_nama'], self.spv_finance.username)
+
+    def test_owner_acc_final(self):
+        rid = self._req_disetujui_finance()
+        r = self._aksi(self.owner, rid, 'setujui')
+        self.assertEqual(r.status_code, 200, r.content)
+        d = r.json()
+        self.assertEqual(d['status'], 'disetujui_owner')
+        self.assertEqual(d['disetujui_owner_oleh_nama'], self.owner.username)
+
+    def test_manager_bisa_override_tahap_manapun(self):
+        rid = self._buat().json()['id']
+        self.assertEqual(self._aksi(self.manager, rid, 'setujui').status_code, 200)  # override tahap SPV
+        self.assertEqual(
+            MaterialRequisition.objects.get(pk=rid).status, 'disetujui_spv',
+        )
+        self.assertEqual(self._aksi(self.manager, rid, 'setujui').status_code, 200)  # override tahap Finance
+        self.assertEqual(
+            MaterialRequisition.objects.get(pk=rid).status, 'disetujui_finance',
+        )
+
+    def test_tolak_di_tahap_finance_dan_owner(self):
+        rid = self._req_disetujui_spv()
+        r = self._aksi(self.spv_finance, rid, 'tolak', {'alasan': 'Budget belum ada'})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['status'], 'ditolak')
+
+        rid2 = self._req_disetujui_finance()
+        r2 = self._aksi(self.owner, rid2, 'tolak', {'alasan': 'Tidak prioritas'})
+        self.assertEqual(r2.status_code, 200)
+        self.assertEqual(r2.json()['status'], 'ditolak')
 
 
 class SiapkanDanTerimaTests(RequisitionBase):
@@ -196,8 +255,7 @@ class SiapkanDanTerimaTests(RequisitionBase):
         self.assertEqual(JournalEntry.objects.count(), jurnal_sebelum)
 
     def test_peringatan_stok_tidak_memblokir(self):
-        rid = self._buat(items=[{'item_id': self.tinta.id, 'qty': '20'}]).json()['id']  # stok tercatat 5
-        self._aksi(self.spv, rid, 'setujui')
+        rid = self._req_disetujui(items=[{'item_id': self.tinta.id, 'qty': '20'}])  # stok tercatat 5
         r = self._aksi(self.admin, rid, 'siapkan')
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()['status'], 'disiapkan')
@@ -215,13 +273,37 @@ class SiapkanDanTerimaTests(RequisitionBase):
         rid = self._req_disetujui()
         self.assertEqual(self._aksi(self.admin, rid, 'siapkan', {'qty_disiapkan': {self.kertas.id: '51'}}).status_code, 400)
 
-    def test_siapkan_hanya_gudang_dan_setelah_disetujui(self):
+    def test_siapkan_hanya_gudang_dan_setelah_lolos_semua_tahap(self):
         rid = self._buat().json()['id']
-        self.assertEqual(self._aksi(self.admin, rid, 'siapkan').status_code, 400)  # belum disetujui
+        self.assertEqual(self._aksi(self.admin, rid, 'siapkan').status_code, 400)  # belum disetujui sama sekali
         self._aksi(self.spv, rid, 'setujui')
+        self.assertEqual(self._aksi(self.admin, rid, 'siapkan').status_code, 400)  # baru lolos SPV
+        self._aksi(self.spv_finance, rid, 'setujui')
+        self.assertEqual(self._aksi(self.admin, rid, 'siapkan').status_code, 400)  # baru lolos Finance
+        self._aksi(self.owner, rid, 'setujui')
         self.assertEqual(self._aksi(self.spv, rid, 'siapkan').status_code, 403)    # spv bukan gudang
         self.assertEqual(self._aksi(self.kordiv, rid, 'siapkan').status_code, 403)
         self.assertEqual(self._aksi(self.admin, rid, 'siapkan').status_code, 200)
+
+    def test_siapkan_menyimpan_konversi_satuan_beli_ke_master_bahan(self):
+        rid = self._req_disetujui()
+        r = self._aksi(self.admin, rid, 'siapkan', {
+            'konversi': {self.kertas.id: {'satuan_beli': 'pack', 'isi_per_satuan_beli': '500'}},
+        })
+        self.assertEqual(r.status_code, 200, r.content)
+        [baris] = [i for i in r.json()['items'] if i['item_id'] == self.kertas.id]
+        self.assertEqual(baris['satuan_beli'], 'pack')
+        self.assertEqual(baris['isi_per_satuan_beli'], 500.0)
+        self.kertas.refresh_from_db()
+        self.assertEqual(self.kertas.satuan_beli, 'pack')
+        self.assertEqual(self.kertas.isi_per_satuan_beli, 500.0)
+
+    def test_konversi_isi_nol_atau_negatif_ditolak(self):
+        rid = self._req_disetujui()
+        r = self._aksi(self.admin, rid, 'siapkan', {
+            'konversi': {self.kertas.id: {'satuan_beli': 'pack', 'isi_per_satuan_beli': '0'}},
+        })
+        self.assertEqual(r.status_code, 400)
 
     def test_terima_hanya_pemohon(self):
         rid = self._req_disetujui()
@@ -244,7 +326,7 @@ class BatalDanRingkasanTests(RequisitionBase):
         self.assertEqual(self._aksi(self.kordiv, rid, 'batalkan').json()['status'], 'batal')
 
     def test_pemohon_tidak_bisa_batal_setelah_disetujui_tetapi_manager_bisa(self):
-        rid = self._req_disetujui()
+        rid = self._req_disetujui_spv()
         self.assertEqual(self._aksi(self.kordiv, rid, 'batalkan').status_code, 400)
         self.assertEqual(self._aksi(self.manager, rid, 'batalkan').json()['status'], 'batal')
 
@@ -263,25 +345,37 @@ class BatalDanRingkasanTests(RequisitionBase):
         return self.client.get(URL + 'ringkasan/').json()
 
     def test_ringkasan_per_role(self):
-        a = self._buat().json()['id']       # tetap diajukan
-        b = self._buat().json()['id']       # -> disetujui (menunggu gudang)
-        self._aksi(self.spv, b, 'setujui')
-        c = self._buat().json()['id']       # -> disiapkan (menunggu pemohon)
+        a = self._buat().json()['id']               # tetap diajukan (menunggu SPV)
+        b = self._req_disetujui()                    # -> disetujui_owner (menunggu gudang)
+        c = self._buat().json()['id']                # -> disiapkan (menunggu pemohon)
         self._aksi(self.spv, c, 'setujui')
+        self._aksi(self.spv_finance, c, 'setujui')
+        self._aksi(self.owner, c, 'setujui')
         self._aksi(self.admin, c, 'siapkan')
-        self.assertTrue(a and b and c)
+        d = self._req_disetujui_spv()                 # -> disetujui_spv (menunggu Finance)
+        e = self._req_disetujui_finance()             # -> disetujui_finance (menunggu Owner)
+        self.assertTrue(a and b and c and d and e)
 
         spv = self._ringkasan(self.spv)
-        self.assertEqual(spv['menunggu_persetujuan'], 1)
+        self.assertEqual(spv['menunggu_persetujuan'], 1)        # hanya 'a'
         self.assertEqual(spv['menunggu_disiapkan'], 0)          # spv bukan gudang
-        admin = self._ringkasan(self.admin)
-        self.assertEqual(admin['menunggu_disiapkan'], 1)
-        self.assertEqual(admin['menunggu_persetujuan'], 0)      # admin bukan penyetuju
-        kordiv = self._ringkasan(self.kordiv)
-        self.assertEqual(kordiv['siap_diterima'], 1)
-        self.assertEqual(self._ringkasan(self.spv_lain)['menunggu_persetujuan'], 0)  # bukan atasan pemohon
-        self.assertEqual(self._ringkasan(self.manager)['menunggu_persetujuan'], 1)
         self.assertEqual(spv['total'], 1)
+
+        finance = self._ringkasan(self.spv_finance)
+        self.assertEqual(finance['menunggu_persetujuan'], 1)    # hanya 'd'
+
+        owner = self._ringkasan(self.owner)
+        self.assertEqual(owner['menunggu_persetujuan'], 1)      # hanya 'e'
+        manager = self._ringkasan(self.manager)
+        self.assertEqual(manager['menunggu_persetujuan'], 1)    # sama dgn owner
+
+        admin = self._ringkasan(self.admin)
+        self.assertEqual(admin['menunggu_disiapkan'], 1)        # hanya 'b'
+        self.assertEqual(admin['menunggu_persetujuan'], 0)      # admin bukan penyetuju
+
+        kordiv = self._ringkasan(self.kordiv)
+        self.assertEqual(kordiv['siap_diterima'], 1)             # hanya 'c'
+        self.assertEqual(self._ringkasan(self.spv_lain)['menunggu_persetujuan'], 0)  # bukan atasan pemohon
 
     def test_filter_status(self):
         a = self._buat().json()['id']

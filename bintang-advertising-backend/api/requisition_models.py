@@ -14,9 +14,16 @@ from django.db.models import Q
 
 
 class MaterialRequisition(models.Model):
+    # Alur persetujuan berjenjang (2026-12-19, permintaan user): Kordiv ajukan ->
+    # Supervisor setuju -> SPV Finance teruskan ke Owner -> Owner acc final ->
+    # baru gudang memproses pengadaan. disetujui_oleh/disetujui_pada dipakai
+    # ulang sebagai jejak tahap OWNER (final) -- sudah ada sejak alur lama
+    # (satu tahap persetujuan), tidak perlu field baru untuk tahap itu.
     STATUS_CHOICES = [
         ('diajukan', 'Diajukan'),
-        ('disetujui', 'Disetujui'),
+        ('disetujui_spv', 'Disetujui Supervisor'),
+        ('disetujui_finance', 'Diteruskan ke Owner'),
+        ('disetujui_owner', 'Disetujui Owner'),
         ('ditolak', 'Ditolak'),
         ('disiapkan', 'Disiapkan'),
         ('diterima', 'Diterima'),
@@ -38,6 +45,17 @@ class MaterialRequisition(models.Model):
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='diajukan', db_index=True)
 
     catatan_penolakan = models.TextField(blank=True, default='')
+    disetujui_spv_oleh = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='permintaan_bahan_disetujui_spv',
+    )
+    disetujui_spv_pada = models.DateTimeField(null=True, blank=True)
+    disetujui_finance_oleh = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='permintaan_bahan_disetujui_finance',
+    )
+    disetujui_finance_pada = models.DateTimeField(null=True, blank=True)
+    # Tahap Owner (final) -- field lama dari alur satu-tahap, dipakai ulang.
     disetujui_oleh = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
         related_name='permintaan_bahan_disetujui',

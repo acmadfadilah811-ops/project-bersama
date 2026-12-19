@@ -21,7 +21,8 @@ export default function PermintaanBahanPage() {
             Permintaan Bahan
           </h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            Ajukan bahan baku, setujui, siapkan, dan terima. Dokumen ini tidak mengubah stok atau jurnal.
+            Ajukan bahan baku: Supervisor setuju &rarr; SPV Finance teruskan ke Owner &rarr; Owner acc
+            &rarr; gudang proses pengadaan &rarr; diterima. Dokumen ini tidak mengubah stok atau jurnal.
           </p>
         </div>
         <div className="flex items-center gap-2">

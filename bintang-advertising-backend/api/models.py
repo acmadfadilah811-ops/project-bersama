@@ -1149,6 +1149,14 @@ class InventoryItem(models.Model):
     product       = models.ForeignKey('Product', null=True, blank=True, on_delete=models.SET_NULL, related_name='inventory_items')
     # Bahan resep dari varian produk (2026-09-26): stok disinkron dengan varian ini.
     variant       = models.ForeignKey('ProductVariant', null=True, blank=True, on_delete=models.SET_NULL, related_name='inventory_items')
+    # Konversi satuan beli (2026-12-19): beberapa bahan dibeli dalam kemasan
+    # besar yang isinya beda-beda per bahan -- mis. kertas Ivory 1 pack = 500
+    # lembar, banner 1 roll = 70m atau 80m tergantung bahan. `satuan` tetap
+    # satuan STOK (lembar/meter/pcs); dua field ini hanya utk menampilkan
+    # setara satuan beli saat gudang memproses pengadaan, TIDAK dipakai
+    # menghitung stok/HPP di tempat lain.
+    satuan_beli          = models.CharField(max_length=20, blank=True, default='')
+    isi_per_satuan_beli  = models.FloatField(default=1.0)
 
     class Meta:
         indexes = [

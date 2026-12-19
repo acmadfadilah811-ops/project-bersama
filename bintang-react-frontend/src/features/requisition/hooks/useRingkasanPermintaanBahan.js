@@ -3,7 +3,7 @@ import { notify } from '../../../utils/notify';
 import { ambilRingkasan } from '../services/requisitionApi';
 
 const POLL_INTERVAL_MS = 30000;
-export const ROLE_PERMINTAAN_BAHAN = ['owner', 'manager', 'admin', 'spv', 'kordiv'];
+export const ROLE_PERMINTAAN_BAHAN = ['owner', 'manager', 'admin', 'spv', 'kordiv', 'spv_finance'];
 
 /**
  * Angka permintaan bahan yang menuntut tindakan pengguna ini (badge menu) +

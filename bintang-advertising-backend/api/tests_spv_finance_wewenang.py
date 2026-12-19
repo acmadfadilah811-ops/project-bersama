@@ -44,8 +44,10 @@ class SpvFinanceWewenangTests(APITestCase):
         self.assertEqual(self.client.get('/api/accounting/accounts/').status_code, 403)
 
     def test_spv_finance_bisa_menyetujui_permintaan_bahan(self):
+        # Tahap SPV Finance ada di status 'disetujui_spv' (meneruskan ke Owner)
+        # -- alur berjenjang 2026-12-19, lihat services/material_requisition.py.
         class Req:
             pemohon_id = self.staff.id
-            status = 'diajukan'
-        self.assertTrue(mr.boleh_menyetujui(self.spv_fin, Req()))
+            status = 'disetujui_spv'
+        self.assertTrue(mr.boleh_tahap(self.spv_fin, Req(), 'spv_finance'))
         self.assertIn('spv_finance', mr.ROLE_GUDANG)
