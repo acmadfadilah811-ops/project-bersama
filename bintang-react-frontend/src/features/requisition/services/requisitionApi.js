@@ -1,4 +1,5 @@
 import apiClient from '../../../api/apiClient';
+import { fetchAllPages } from '../../../utils/paginatedApi';
 
 // Permintaan Bahan (Material Requisition). Semua aturan ada di backend
 // (services/material_requisition.py); frontend hanya memanggil dan menampilkan
@@ -16,5 +17,7 @@ export const jalankanAksi = async (id, aksi, body = {}) =>
 
 export const ambilRingkasan = async () => (await apiClient.get('/material-requisitions/ringkasan/')).data;
 
-// Master bahan baku untuk dropdown (InventoryItem).
-export const listBahan = async () => daftar(await apiClient.get('/inventory/'));
+// Master bahan baku untuk dropdown (InventoryItem). /inventory/ dipaginasi
+// (PAGE_SIZE 50) -- pakai fetchAllPages supaya bahan di halaman berikutnya
+// tidak hilang diam-diam dari dropdown (bug ditemukan user 2026-12-19).
+export const listBahan = async () => fetchAllPages('/inventory/');
