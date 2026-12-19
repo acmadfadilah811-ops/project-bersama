@@ -1,14 +1,16 @@
 import { useState, useEffect, useRef } from 'react';
-import { Search, ChevronDown, Calendar, Printer, X, Plus, CloudUpload, Download, Check, ChevronsUpDown, ArrowLeft, Trash2 } from 'lucide-react';
+import { Search, ChevronDown, Calendar, Printer, Plus, CloudUpload, Download, ChevronsUpDown, ArrowLeft, Trash2 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import apiClient from '../../../../api/apiClient';
 import { getLogoUrl } from '../../../../utils/logo';
 import { useAuth } from '../../../../context/AuthContext';
 import { todayISO, startOfYearISO } from '../../../../utils/date';
 import { fetchAllPages } from '../../../../utils/paginatedApi';
+import { uiConfirm } from '../../../../utils/dialog';
 import { ImportCsvModal } from './ImportCsvModal';
 import { PembelianModal } from './PembelianModal';
 import { StockInCreateForm } from './StockInCreateForm';
+import { StockInDetailActions } from './StockInDetailActions';
 import {
   STATUS_LABEL,
   CSV_MAX_ROWS,
@@ -324,6 +326,24 @@ export function StockInPage({ onToggleCreate, viewState: propViewState }) {
     } catch (err) {
       const message = err.response?.data?.error || 'Gagal memproses dokumen stok masuk.';
       setValidationError(message);
+    }
+  };
+
+  // Batalkan dokumen yang SUDAH posting (beda dari handleCommitStockIn('Batal')
+  // di atas yang cuma untuk draft) -- qty & harga rata-rata produk dikembalikan
+  // ke sebelum posting, lihat services/stock_in_batalkan.py di backend.
+  const handleBatalkanPosting = async () => {
+    const yakin = await uiConfirm(
+      'Batalkan Stok Masuk ini? Qty & harga rata-rata produk akan dikembalikan ke sebelum posting.',
+      { danger: true },
+    );
+    if (!yakin) return;
+    try {
+      const res = await apiClient.post(`/stock-in-documents/${activeDetailDoc.id}/batalkan/`);
+      setActiveDetailDoc(res.data);
+      setValidationError('');
+    } catch (err) {
+      setValidationError(err.response?.data?.error || 'Gagal membatalkan Stok Masuk.');
     }
   };
 
@@ -1489,80 +1509,13 @@ export function StockInPage({ onToggleCreate, viewState: propViewState }) {
                 )}
               </div>
 
-              {activeDetailDoc.status === 'draft' && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => handleCommitStockIn('Draft')}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      background: 'linear-gradient(135deg, #f97316, #ea580c)',
-                      border: 0,
-                      padding: '8px 16px',
-                      borderRadius: '6px',
-                      fontSize: '13px',
-                      fontWeight: 'bold',
-                      color: '#ffffff',
-                      cursor: 'pointer',
-                      height: '36px',
-                      boxShadow: '0 4px 6px -1px rgba(234, 88, 12, 0.2)'
-                    }}
-                  >
-                    <Check size={14} />
-                    <span>Draft</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleCommitStockIn('Batal')}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      background: '#ffffff',
-                      border: '1px solid #fecdd3',
-                      padding: '8px 16px',
-                      borderRadius: '6px',
-                      fontSize: '13px',
-                      fontWeight: 'bold',
-                      color: '#e11d48',
-                      cursor: 'pointer',
-                      height: '36px',
-                      transition: 'background 0.2s'
-                    }}
-                    onMouseOver={(e) => e.currentTarget.style.background = '#fff1f2'}
-                    onMouseOut={(e) => e.currentTarget.style.background = '#ffffff'}
-                  >
-                    <X size={14} />
-                    <span>Batalkan</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleCommitStockIn('Selesai')}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      background: 'linear-gradient(135deg, #0ea5e9, #0284c7)',
-                      border: 0,
-                      padding: '8px 20px',
-                      borderRadius: '6px',
-                      fontSize: '13px',
-                      fontWeight: 'bold',
-                      color: '#ffffff',
-                      cursor: 'pointer',
-                      height: '36px',
-                      boxShadow: '0 4px 6px -1px rgba(14, 165, 233, 0.3)'
-                    }}
-                  >
-                    <Check size={14} />
-                    <span>Posting Sekarang</span>
-                  </button>
-                </>
-              )}
+              <StockInDetailActions
+                status={activeDetailDoc.status}
+                onDraft={() => handleCommitStockIn('Draft')}
+                onBatalDraft={() => handleCommitStockIn('Batal')}
+                onPosting={() => handleCommitStockIn('Selesai')}
+                onBatalkanPosting={handleBatalkanPosting}
+              />
             </div>
           </div>
 

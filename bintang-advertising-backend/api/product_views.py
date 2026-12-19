@@ -54,6 +54,7 @@ from .services.ringkasan_mutasi_stok import jumlahkan_mutasi
 from .services.purchase_accounting import post_stock_journal
 from .services.purchase_retur_ppn import faktor_biaya_bersih, hitung_bagian_retur
 from .services.purchase_payments import PurchasePaymentError, create_purchase_payment
+from .services.stock_in_batalkan import batalkan_stock_in_document
 
 logger = logging.getLogger(__name__)
 
@@ -2177,6 +2178,20 @@ class StockInDocumentViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Hanya dokumen draft yang bisa dibatalkan.'}, status=status.HTTP_400_BAD_REQUEST)
         document.status = 'batal'
         document.save()
+        return Response(StockInDocumentSerializer(document).data)
+
+    @action(detail=True, methods=['post'], url_path='batalkan')
+    @transaction.atomic
+    def batalkan(self, request, pk=None):
+        """Batalkan Stok Masuk yang sudah posting (status 'selesai') -- beda
+        dari `cancel` di atas yang hanya untuk dokumen draft. Lihat
+        services/stock_in_batalkan.py untuk syarat & efeknya."""
+        document = StockInDocument.objects.select_for_update().get(pk=pk)
+        try:
+            batalkan_stock_in_document(document, request.user)
+        except ValidationError as exc:
+            transaction.set_rollback(True)
+            return Response({'error': exc.detail[0] if isinstance(exc.detail, list) else str(exc.detail)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(StockInDocumentSerializer(document).data)
 
 
