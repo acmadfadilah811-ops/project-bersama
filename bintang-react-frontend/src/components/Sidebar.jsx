@@ -115,6 +115,7 @@ const groupedMenuOwnerManager = [
     isGroup: true,
     submenus: [
       { path: '/transaksi/penjualan', label: 'Penjualan', icon: ShoppingCart },
+      { path: '/transaksi/pos', label: 'Transaksi POS', icon: CreditCard },
       { path: '/transaksi/pembelian', label: 'Pembelian', icon: ShoppingBag },
       { path: '/transaksi/pendapatan-pengeluaran', label: 'Pendapatan/Pengeluaran', icon: ArrowLeftRight },
     ],
@@ -183,6 +184,7 @@ const menuFinance = [
     isGroup: true,
     submenus: [
       { path: '/transaksi/penjualan', label: 'Penjualan', icon: ShoppingCart },
+      { path: '/transaksi/pos', label: 'Transaksi POS', icon: CreditCard },
       { path: '/transaksi/pembelian', label: 'Pembelian', icon: ShoppingBag },
       { path: '/transaksi/pendapatan-pengeluaran', label: 'Pendapatan/Pengeluaran', icon: ArrowLeftRight },
     ],
@@ -252,6 +254,7 @@ const menuSpvFinance = [
     isGroup: true,
     submenus: [
       { path: '/transaksi/penjualan', label: 'Penjualan', icon: ShoppingCart },
+      { path: '/transaksi/pos', label: 'Transaksi POS', icon: CreditCard },
       { path: '/transaksi/pembelian', label: 'Pembelian', icon: ShoppingBag },
       { path: '/transaksi/pendapatan-pengeluaran', label: 'Pendapatan/Pengeluaran', icon: ArrowLeftRight },
     ],

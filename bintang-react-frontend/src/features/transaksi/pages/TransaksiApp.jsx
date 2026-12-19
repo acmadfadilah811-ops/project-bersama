@@ -4,6 +4,7 @@ import { TransaksiProvider } from '../components/TransaksiContext';
 import Penjualan from './Penjualan';
 import Pembelian from './Pembelian';
 import PendapatanPengeluaran from './PendapatanPengeluaran';
+import TransaksiPenjualanPos from './TransaksiPenjualanPos';
 
 /**
  * Pembungkus area Transaksi & Pembayaran (full-screen, flush tanpa gap).
@@ -17,6 +18,7 @@ export default function TransaksiApp() {
         <div className="flex-1 flex flex-col">
           <Routes>
             <Route path="penjualan" element={<Penjualan />} />
+            <Route path="pos" element={<TransaksiPenjualanPos />} />
             <Route path="pembelian" element={<Pembelian />} />
             <Route path="pendapatan-pengeluaran" element={<PendapatanPengeluaran />} />
             <Route path="*" element={<Navigate to="/transaksi/penjualan" replace />} />

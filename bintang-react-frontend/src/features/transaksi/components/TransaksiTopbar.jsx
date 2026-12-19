@@ -16,6 +16,7 @@ import { useTransaksiCrumb } from './TransaksiContext';
 
 const LABELS = {
   '/transaksi/penjualan': 'Penjualan',
+  '/transaksi/pos': 'Transaksi POS',
   '/transaksi/pembelian': 'Pembelian',
   '/transaksi/pendapatan-pengeluaran': 'Pendapatan/Pengeluaran',
   '/laporan/pencairan-dana': 'Pencairan Dana',
