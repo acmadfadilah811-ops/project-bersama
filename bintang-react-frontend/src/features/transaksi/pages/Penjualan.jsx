@@ -46,12 +46,12 @@ const tabs = [
     unit: 'Pesanan',
     emptyTitle: 'Belum ada penjualan yang butuh di proses.',
     emptyDesc: 'Pemesanan produk oleh outlet-outletmu akan muncul di sini.',
-    // Tab dipisah berdasar status PEMBAYARAN, bukan status produksi lagi
-    // (permintaan user 2026-12-19): "Butuh Diproses" = masih DP/belum lunas,
-    // "Selesai" = sudah lunas -- jadi dropdown filter Lunas/Belum Lunas yang
-    // dulu ada di kedua tab ini sudah tidak perlu lagi (dihapus).
-    match: (row) => row.sisa_tagihan > 0 && row.status_global !== 'batal' && !hasActiveReturn(row),
+    match: (row) => row.status_global !== 'selesai' && row.status_global !== 'batal' && !hasActiveReturn(row),
     dateKey: 'waktu',
+    // Filter pelunasan (2026-12-10): pisahkan pelanggan yang sudah lunas
+    // dari yang masih punya sisa tagihan -- dibaca dari sisa_tagihan, field
+    // yang sama dipakai kolom "Sisa Pembayaran".
+    paymentOptions: ['Semua', 'Lunas', 'Belum Lunas'],
   },
   {
     id: 'selesai',
@@ -60,8 +60,9 @@ const tabs = [
     heading: 'Telah Diproses',
     unit: 'Pesanan',
     variant: 'table',
-    match: (row) => row.sisa_tagihan <= 0 && row.status_global !== 'batal' && !hasActiveReturn(row),
+    match: (row) => row.status_global === 'selesai' && !hasActiveReturn(row),
     dateKey: 'waktu',
+    paymentOptions: ['Semua', 'Lunas', 'Belum Lunas'],
   },
   {
     id: 'pengembalian',
