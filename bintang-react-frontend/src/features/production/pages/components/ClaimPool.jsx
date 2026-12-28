@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Inbox, UserCheck, UserPlus, Ruler, Clipboard, AlertCircle, Layers, ClipboardList, ArrowUpDown, Search, Filter } from 'lucide-react';
+import { Inbox, UserCheck, UserPlus, Ruler, Clipboard, AlertCircle, Layers, ClipboardList, ArrowUpDown, Search, Filter, Eye } from 'lucide-react';
 import DeadlineBadge from '../../components/DeadlineBadge';
+import JobRincianModal from '../../components/modals/JobRincianModal';
 import JobMacetBadge from '../../components/JobMacetBadge';
 
 /** Antrean Global Divisi -- job unassigned yang bisa diklaim staff di
@@ -37,6 +38,8 @@ export default function ClaimPool({
   const totalPages = Math.max(1, Math.ceil(claimPoolCount / pageSize));
   const [assignPilihan, setAssignPilihan] = useState({});
   const [assigningKey, setAssigningKey] = useState(null);
+  // Grup order yang rinciannya sedang dibuka (staff cek isi order sebelum klaim).
+  const [rincianGrup, setRincianGrup] = useState(null);
 
   const handleAssign = async (grup) => {
     const staffId = assignPilihan[grup.key];
@@ -305,6 +308,14 @@ export default function ClaimPool({
                   ditemukan 2026-08-13). */}
               <div className="px-3 py-2 bg-slate-50 border-t border-slate-100 space-y-1.5">
                 <button
+                  type="button"
+                  onClick={() => setRincianGrup(grup)}
+                  className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-bold border border-slate-200 transition-all cursor-pointer"
+                >
+                  <Eye size={13} />
+                  Lihat Rincian
+                </button>
+                <button
                   onClick={() => onClaimMany(grup.jobs.map((j) => j.id))}
                   className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold shadow-sm hover:shadow-md transition-all cursor-pointer border-none"
                 >
@@ -338,6 +349,8 @@ export default function ClaimPool({
           ))}
         </div>
       )}
+
+      <JobRincianModal grup={rincianGrup} onClose={() => setRincianGrup(null)} onClaim={onClaimMany} />
 
       {/* Paginasi */}
       {claimPoolCount > 0 && (

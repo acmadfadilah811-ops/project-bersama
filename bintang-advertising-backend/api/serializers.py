@@ -310,10 +310,17 @@ class JobBoardSerializer(serializers.ModelSerializer):
     # tidak ada aturan insentif sama sekali -- flat/persen akan dobel kalau
     # dibagi (lihat services/insentif_pekerjaan.bisa_dibagi_qty, 2026-11-28).
     bisa_dibagi_operator = serializers.SerializerMethodField()
+    # Catatan pelanggan tingkat order, untuk dialog "Lihat Rincian" di Antrean
+    # Global (logika di services/job_rincian.py).
+    catatan_order = serializers.SerializerMethodField()
 
     class Meta:
         model = JobBoard
         fields = '__all__'
+
+    def get_catatan_order(self, obj):
+        from .services.job_rincian import catatan_order
+        return catatan_order(obj)
 
     def get_bisa_dibagi_operator(self, obj):
         from .services.insentif_pekerjaan import bisa_dibagi_qty
