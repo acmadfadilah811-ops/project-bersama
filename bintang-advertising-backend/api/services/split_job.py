@@ -33,7 +33,7 @@ def _operator_valid(job, operator, user):
         raise ValidationError({'error': 'Tidak bisa membagi pekerjaan ke diri sendiri.'})
     if operator.role != 'staff':
         raise ValidationError({'error': 'Operator tujuan harus staff.'})
-    if not job.tahap_id or operator.divisi_id != job.tahap.divisi_id:
+    if not job.tahap_id or job.tahap.divisi_id not in operator.divisi_kerja_ids():
         raise ValidationError({'error': 'Operator tujuan harus dari divisi yang sama dengan tahap SPK ini.'})
 
 

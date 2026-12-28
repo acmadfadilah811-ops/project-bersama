@@ -71,8 +71,9 @@ class PengaturanStarfotoView(APIView):
             data['menu_sesi_foto'] = bool(set(data['divisi_sesi_ids']) & bawahan)
             data['menu_edit_foto'] = divisi_edit in bawahan
         else:
-            data['menu_sesi_foto'] = user.role == 'staff' and user.divisi_id in data['divisi_sesi_ids']
-            data['menu_edit_foto'] = user.role == 'staff' and divisi_edit is not None and user.divisi_id == divisi_edit
+            ids = user.divisi_kerja_ids()
+            data['menu_sesi_foto'] = user.role == 'staff' and bool(ids & set(data['divisi_sesi_ids']))
+            data['menu_edit_foto'] = user.role == 'staff' and divisi_edit in ids
         return Response(data)
 
     def patch(self, request):

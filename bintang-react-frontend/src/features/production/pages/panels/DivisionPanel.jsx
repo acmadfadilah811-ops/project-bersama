@@ -1,3 +1,4 @@
+import { anggotaDivisi } from '../../../../utils/divisi';
 import { useState } from 'react';
 import { FolderTree, RefreshCw, Briefcase, FileText } from 'lucide-react';
 import UnitBisnisFilter from '../../../../components/UnitBisnisFilter';
@@ -26,7 +27,7 @@ export default function DivisionPanel({ divisions, staffList, globalJobs, tahapL
 
   const renderKartu = (div) => {
     // Filter staff in this division
-    const members = staffList.filter((s) => s.divisi === div.id);
+    const members = staffList.filter((s) => anggotaDivisi(s, div.id));
 
     // Calculate jobs and orders in this division
     const divTahapIds = (tahapList || []).filter((t) => t.divisi === div.id).map((t) => t.id);

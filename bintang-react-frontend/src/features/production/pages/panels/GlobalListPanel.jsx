@@ -1,3 +1,4 @@
+import { anggotaDivisi } from '../../../../utils/divisi';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   RefreshCw,
@@ -1614,7 +1615,7 @@ export default function GlobalListPanel() {
                 >
                   <option value="">-- Kirim ke Antrean Global Divisi (Claim Pool) --</option>
                   {metadataStaffList
-                    .filter((s) => !selectedDivisiId || s.divisi === parseInt(selectedDivisiId))
+                    .filter((s) => !selectedDivisiId || anggotaDivisi(s, parseInt(selectedDivisiId)))
                     .map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.username} {s.divisi_nama ? `(${s.divisi_nama})` : ''}

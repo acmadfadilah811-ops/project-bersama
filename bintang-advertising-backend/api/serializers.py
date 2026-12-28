@@ -110,6 +110,10 @@ class CustomUserSerializer(serializers.ModelSerializer):
     atasan_nama = serializers.ReadOnlyField(source='atasan.username')
     # Nama lengkap untuk daftar & pengurutan karyawan (2026-10-22).
     nama_lengkap = serializers.SerializerMethodField()
+    divisi_tambahan_nama = serializers.SerializerMethodField()
+
+    def get_divisi_tambahan_nama(self, obj):
+        return [d.nama for d in obj.divisi_tambahan.all()]
 
     def get_nama_lengkap(self, obj):
         return obj.get_full_name() or obj.username
@@ -122,6 +126,7 @@ class CustomUserSerializer(serializers.ModelSerializer):
             'status_karyawan', 'jenis_kontrak', 'kontrak_mulai', 'kontrak_selesai',
             'no_kpj', 'bpjs_kes', 'file_pkwt', 'nip', 'unit_bisnis', 'unit_bisnis_nama', 'posisi',
             'atasan', 'atasan_nama', 'is_active', 'diarsipkan', 'nama_lengkap',
+            'divisi_tambahan', 'divisi_tambahan_nama',
         ]
         # Arsip hanya lewat aksi /users/{id}/arsip/ (wajib akun nonaktif).
         # Data kontrak dikelola di HR; ERP hanya menampilkan (2026-10-17).
@@ -166,7 +171,27 @@ class CustomUserSerializer(serializers.ModelSerializer):
                     'divisi': f"Divisi '{divisi.nama}' milik unit bisnis '{divisi.unit_bisnis.nama}', "
                               f"tidak cocok dengan unit bisnis akun ('{unit.nama}')."
                 })
+        self._validasi_divisi_tambahan(attrs)
         return super().validate(attrs)
+
+    def _validasi_divisi_tambahan(self, attrs):
+        if 'divisi_tambahan' not in attrs and 'unit_bisnis' not in attrs:
+            return
+        unit = attrs['unit_bisnis'] if 'unit_bisnis' in attrs else getattr(self.instance, 'unit_bisnis', None)
+        utama = attrs['divisi'] if 'divisi' in attrs else getattr(self.instance, 'divisi', None)
+        if 'divisi_tambahan' in attrs:
+            tambahan = attrs['divisi_tambahan']
+        else:
+            tambahan = list(self.instance.divisi_tambahan.all()) if self.instance else []
+        if unit is not None:
+            for d in tambahan:
+                if d.unit_bisnis_id and d.unit_bisnis_id != unit.id:
+                    raise serializers.ValidationError({
+                        'divisi_tambahan': f"Divisi '{d.nama}' milik unit bisnis '{d.unit_bisnis.nama}', "
+                                           f"tidak cocok dengan unit bisnis akun ('{unit.nama}')."
+                    })
+        if 'divisi_tambahan' in attrs:
+            attrs['divisi_tambahan'] = [d for d in tambahan if utama is None or d.pk != utama.pk]
 
     def to_internal_value(self, data):
         # Buat salinan mutable jika data adalah QueryDict atau dict
@@ -174,6 +199,10 @@ class CustomUserSerializer(serializers.ModelSerializer):
             data = data.copy()
         elif isinstance(data, dict):
             data = data.copy()
+
+        # FormData tidak bisa mengirim daftar kosong: satu nilai '' = hapus semua divisi tambahan.
+        if hasattr(data, 'getlist') and data.getlist('divisi_tambahan') == ['']:
+            data.setlist('divisi_tambahan', [])
 
         # Bersihkan tanggal kosong menjadi None agar validasi serializer lolos
         for key in ['kontrak_mulai', 'kontrak_selesai']:

@@ -1,3 +1,4 @@
+import { anggotaDivisi } from '../../../utils/divisi';
 import { useState, useEffect, useMemo } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
@@ -442,7 +443,7 @@ export default function ProductionApp() {
     <ClaimPool
       claimPool={claimPool}
       claimPoolCount={claimPoolCount}
-      tahapOptions={tahapList.filter((t) => t.divisi === user?.divisi)}
+      tahapOptions={tahapList.filter((t) => anggotaDivisi(user, t.divisi))}
       tahapFilter={claimPoolTahap}
       onTahapFilterChange={setClaimPoolTahap}
       searchInput={claimPoolSearchInput}
@@ -646,7 +647,8 @@ export default function ProductionApp() {
 
   // Staff fotografer/asisten StarFoto bekerja lewat menu Sesi Foto saja (2026-10-14):
   // papan kerja tidak menangani usulan tambahan & penutupan sesi.
-  if (user?.role?.toLowerCase() === 'staff' && menuStarfoto.sesi) {
+  // Kecuali yang merangkap divisi lain (2026-12-28): job cetak dsb. tetap lewat papan kerja.
+  if (user?.role?.toLowerCase() === 'staff' && menuStarfoto.sesi && !user?.divisi_tambahan?.length) {
     return <Navigate to="/sesi-foto" replace />;
   }
 

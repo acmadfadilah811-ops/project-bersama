@@ -118,7 +118,7 @@ class CustomUserViewSet(viewsets.ModelViewSet):
         return Response(self.get_serializer(target).data)
 
     def get_queryset(self):
-        queryset = CustomUser.objects.all()
+        queryset = CustomUser.objects.prefetch_related('divisi_tambahan')
         role = self.request.query_params.get('role')
         if role:
             queryset = queryset.filter(role=role)
@@ -151,7 +151,7 @@ class CustomUserViewSet(viewsets.ModelViewSet):
                 # menghapus unitnya sendiri dan menembus pembatasan), atasan menentukan
                 # cakupan SPV/Kordiv. Ditemukan 2026-09-21: dulu hanya `divisi` yang dijaga.
                 hr_fields = [
-                    'username', 'email', 'role', 'divisi', 'unit_bisnis', 'atasan', 'posisi',
+                    'username', 'email', 'role', 'divisi', 'divisi_tambahan', 'unit_bisnis', 'atasan', 'posisi',
                     'status_karyawan', 'jenis_kontrak', 'kontrak_mulai', 'kontrak_selesai',
                     'no_kpj', 'bpjs_kes', 'file_pkwt', 'nip'
                 ]

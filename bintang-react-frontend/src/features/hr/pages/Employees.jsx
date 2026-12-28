@@ -107,6 +107,7 @@ export default function Employees() {
     setSelectedEmployee(emp);
     setFormData({
       divisi: emp.divisi ?? '',
+      divisi_tambahan: emp.divisi_tambahan || [],
       unit_bisnis: emp.unit_bisnis ?? '',
       status_karyawan: emp.status_karyawan || 'aktif',
     });
@@ -160,6 +161,14 @@ export default function Employees() {
     });
   };
 
+  const toggleDivisiTambahan = (id) =>
+    setFormData((prev) => ({
+      ...prev,
+      divisi_tambahan: prev.divisi_tambahan.includes(id)
+        ? prev.divisi_tambahan.filter((d) => d !== id)
+        : [...prev.divisi_tambahan, id],
+    }));
+
   const handleUpdateEmployment = async () => {
     try {
       setIsUpdating(true);
@@ -167,6 +176,10 @@ export default function Employees() {
       const data = new FormData();
       // Penempatan kerja: kosong dikirim '' (dibaca server sebagai tidak ada).
       data.append('divisi', formData.divisi);
+      // FormData tidak bisa mengirim daftar kosong: '' = hapus semua divisi tambahan.
+      const tambahan = formData.divisi_tambahan.filter((id) => String(id) !== String(formData.divisi));
+      if (tambahan.length === 0) data.append('divisi_tambahan', '');
+      tambahan.forEach((id) => data.append('divisi_tambahan', id));
       data.append('unit_bisnis', formData.unit_bisnis);
       data.append('status_karyawan', formData.status_karyawan);
 
@@ -339,6 +352,7 @@ export default function Employees() {
               <p className="mt-1 text-[10px] text-slate-400 font-medium text-center">
                 {ROLE_LABEL[emp.role] || emp.role}
                 {emp.divisi_nama ? ` • Divisi ${emp.divisi_nama}` : ''}
+                {emp.divisi_tambahan_nama?.length ? ` + ${emp.divisi_tambahan_nama.join(', ')}` : ''}
               </p>
               {emp.role === 'staff' && !emp.divisi && (
                 <div className="mt-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
@@ -560,6 +574,28 @@ export default function Employees() {
                     </select>
                     <p className="text-[11px] text-slate-400">
                       Otomatis mengikuti unit milik divisi yang dipilih. Divisi dan unit harus cocok.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5 md:col-span-2">
+                    <span className="text-sm font-semibold text-slate-700">Divisi Tambahan</span>
+                    <div className="flex flex-wrap gap-2">
+                      {divisiList
+                        .filter((d) => String(d.id) !== String(formData.divisi))
+                        .filter((d) => !d.unit_bisnis || !formData.unit_bisnis || String(d.unit_bisnis) === String(formData.unit_bisnis))
+                        .map((d) => (
+                          <label key={d.id} className="flex items-center gap-1.5 border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={formData.divisi_tambahan.includes(d.id)}
+                              onChange={() => toggleDivisiTambahan(d.id)}
+                            />
+                            {d.nama}
+                          </label>
+                        ))}
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Untuk staff yang merangkap, mis. Fotografer yang juga bisa edit dan cetak. Antrean pekerjaan divisi ini ikut muncul.
                     </p>
                   </div>
 

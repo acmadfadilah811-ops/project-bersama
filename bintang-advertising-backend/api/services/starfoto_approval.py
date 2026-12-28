@@ -124,7 +124,7 @@ def _boleh_edit(user, pesanan):
     if job and job.pic_staff_id == user.pk:
         return True
     tahap = _tahap('tahap_edit_id', 'Edit')
-    return user.role in ('staff', 'spv', 'kordiv') and user.divisi_id == tahap.divisi_id
+    return user.role in ('staff', 'spv', 'kordiv') and tahap.divisi_id in user.divisi_kerja_ids()
 
 
 def _putaran_draf(pesanan):

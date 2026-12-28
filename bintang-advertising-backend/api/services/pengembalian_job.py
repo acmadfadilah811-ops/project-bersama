@@ -79,7 +79,7 @@ def boleh_memutuskan(user, pengembalian):
     if tujuan.pic_staff_id:
         if tujuan.pic_staff_id == user.id:
             return True
-    elif user.role == 'staff' and tujuan.tahap_id and user.divisi_id == tujuan.tahap.divisi_id:
+    elif user.role == 'staff' and tujuan.tahap_id and tujuan.tahap.divisi_id in user.divisi_kerja_ids():
         return True
     if user.role in ('spv', 'kordiv'):
         return bool(tujuan.tahap_id) and tujuan.tahap.divisi_id in get_subordinate_divisi_ids(user)
@@ -94,8 +94,8 @@ def queryset_untuk_penerima(user):
     if user.role in ROLE_BEBAS:
         return qs
     kondisi = Q(job_tujuan__pic_staff=user)
-    if user.role == 'staff' and user.divisi_id:
-        kondisi |= Q(job_tujuan__pic_staff__isnull=True, job_tujuan__tahap__divisi_id=user.divisi_id)
+    if user.role == 'staff':
+        kondisi |= Q(job_tujuan__pic_staff__isnull=True, job_tujuan__tahap__divisi_id__in=user.divisi_kerja_ids())
     if user.role in ('spv', 'kordiv'):
         kondisi |= Q(job_tujuan__tahap__divisi_id__in=get_subordinate_divisi_ids(user))
     return qs.filter(kondisi)

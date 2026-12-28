@@ -40,10 +40,11 @@ def _scoped_by_role(base_qs, user):
             Q(pic_staff_id__in=get_subordinate_user_ids(user)) |
             Q(pic_staff__isnull=True, tahap__divisi_id__in=divisi_ids)
         )
-    if user.divisi:
+    divisi_ids = user.divisi_kerja_ids()
+    if divisi_ids:
         return base_qs.filter(
             Q(pic_staff=user) |
-            Q(pic_staff__isnull=True, tahap__divisi=user.divisi)
+            Q(pic_staff__isnull=True, tahap__divisi_id__in=divisi_ids)
         )
     return base_qs.filter(pic_staff=user)
 
@@ -950,7 +951,7 @@ class JobBoardViewSet(viewsets.ModelViewSet):
             divisi_ids = get_subordinate_divisi_ids(user)
             if not job.tahap or job.tahap.divisi_id not in divisi_ids:
                 return Response({'error': 'Anda hanya dapat mengklaim pekerjaan dari divisi tim Anda sendiri.'}, status=status.HTTP_403_FORBIDDEN)
-        elif not user.divisi or (job.tahap and job.tahap.divisi != user.divisi):
+        elif not (ids := user.divisi_kerja_ids()) or (job.tahap and job.tahap.divisi_id not in ids):
             return Response({'error': 'Anda hanya dapat mengklaim pekerjaan dari divisi Anda sendiri.'}, status=status.HTTP_403_FORBIDDEN)
 
         job.pic_staff = user
@@ -1084,8 +1085,8 @@ class JobBoardViewSet(viewsets.ModelViewSet):
         job = self.get_object()
         if not job.tahap_id:
             return Response([])
-        rekan = CustomUser.objects.filter(
-            role='staff', divisi_id=job.tahap.divisi_id,
+        rekan = CustomUser.anggota_divisi(job.tahap.divisi_id).filter(
+            role='staff',
         ).exclude(pk=job.pic_staff_id).order_by('username')
         return Response([{'id': u.id, 'username': u.username} for u in rekan])
 

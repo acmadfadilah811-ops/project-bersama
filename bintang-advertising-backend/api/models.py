@@ -92,6 +92,10 @@ class CustomUser(AbstractUser):
 
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='staff', db_index=True)
     divisi = models.ForeignKey(Divisi, on_delete=models.SET_NULL, null=True, blank=True, related_name='users')
+    # Divisi lain yang juga boleh dikerjakan (mis. Fotografer yang bisa edit & cetak),
+    # 2026-12-28. `divisi` tetap divisi utama untuk laporan & struktur HR; yang ini
+    # hanya memperluas antrean/klaim pekerjaan -- lihat divisi_kerja_ids().
+    divisi_tambahan = models.ManyToManyField(Divisi, blank=True, related_name='users_tambahan')
     # Unit bisnis tempat staff/kasir ini bertugas (StarFoto / Star Advertising).
     # Kosong untuk owner/manager/admin -- role itu tidak kena filter unit
     # bisnis di manapun, jadi tidak butuh nilai ini. Untuk staff/kasir,
@@ -146,6 +150,20 @@ class CustomUser(AbstractUser):
         blank=True, 
         help_text="Nomor Induk Pegawai / Staff ID (contoh: STF-2026-001)"
     )
+
+    def divisi_kerja_ids(self):
+        """Id divisi utama + divisi tambahan: semua yang boleh dikerjakan akun ini."""
+        ids = {self.divisi_id} if self.divisi_id else set()
+        if self.pk:
+            ids.update(self.divisi_tambahan.values_list('id', flat=True))
+        return ids
+
+    @classmethod
+    def anggota_divisi(cls, divisi_id):
+        """Akun yang boleh mengerjakan divisi ini (utama maupun tambahan)."""
+        return cls.objects.filter(
+            models.Q(divisi_id=divisi_id) | models.Q(divisi_tambahan__id=divisi_id)
+        ).distinct()
 
     def save(self, *args, **kwargs):
         if self.role == 'staff' and not self.nip:

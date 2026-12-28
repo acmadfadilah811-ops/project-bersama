@@ -197,7 +197,7 @@ def _petugas(user_id, label, tahap):
     ).first()
     if not petugas:
         raise ValidationError({'error': f'{label} tidak ditemukan atau nonaktif.'})
-    if tahap.divisi_id and petugas.divisi_id and petugas.divisi_id != tahap.divisi_id:
+    if tahap.divisi_id and petugas.divisi_id and tahap.divisi_id not in petugas.divisi_kerja_ids():
         raise ValidationError({'error': f"{label} '{petugas.username}' bukan anggota divisi {tahap.divisi.nama}."})
     return petugas
 
@@ -336,7 +336,7 @@ def _beri_tahu_sesi_baru(pesanan, fotografer, tahap_sesi, asisten, tahap_asisten
         if petugas is not None:
             kirim_ke_user([petugas], 'Sesi foto baru untuk Anda', isi, '/sesi-foto', f'sesi-{pesanan.pk}')
         else:
-            penerima = CustomUser.objects.filter(is_active=True, role='staff', divisi_id=tahap.divisi_id)
+            penerima = CustomUser.anggota_divisi(tahap.divisi_id).filter(is_active=True, role='staff')
             kirim_ke_user(penerima, 'Ada order sesi foto baru', f'{isi} — ambil di Antrean', '/sesi-foto', f'sesi-{pesanan.pk}')
 
 
@@ -534,7 +534,7 @@ def _boleh_klaim(user, tahap):
     if user.role in ('spv', 'kordiv'):
         from ..permissions import get_subordinate_divisi_ids
         return tahap.divisi_id in get_subordinate_divisi_ids(user)
-    return user.role == 'staff' and user.divisi_id == tahap.divisi_id
+    return user.role == 'staff' and tahap.divisi_id in user.divisi_kerja_ids()
 
 
 def sinkron_petugas(job):
