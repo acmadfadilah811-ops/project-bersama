@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import apiClient from '../../../api/apiClient';
 import TimSerahTerimaPanel from '../../serah-terima/TimSerahTerimaPanel';
+import { useSaatSerahBerubah } from '../../serah-terima/useSerahTerima';
 
 const STATUS_BADGE = {
   antrean: 'bg-slate-100 text-slate-700 border-slate-200',
@@ -83,6 +84,8 @@ export default function KordivSpvTeamBoard({ role }) {
   useEffect(() => {
     fetchAll();
   }, [fetchAll]);
+  // Alihkan dari panel serah terima mengubah pemegang SPK di tabel ini.
+  useSaatSerahBerubah(fetchAll);
 
   const tahapOptions = useMemo(() => {
     const set = new Set(jobs.map((j) => j.tahap_nama).filter(Boolean));

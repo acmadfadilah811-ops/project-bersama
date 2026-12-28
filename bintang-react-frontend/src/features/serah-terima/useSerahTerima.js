@@ -17,6 +17,14 @@ export async function kirimAksi(url, body, pesanSukses) {
   }
 }
 
+/** Jalankan `muatUlang` setiap ada aksi serah terima yang berhasil. */
+export function useSaatSerahBerubah(muatUlang) {
+  useEffect(() => {
+    window.addEventListener(EVENT_BERUBAH, muatUlang);
+    return () => window.removeEventListener(EVENT_BERUBAH, muatUlang);
+  }, [muatUlang]);
+}
+
 /** Muat data GET, segarkan tiap menit dan setiap ada aksi serah terima. */
 export function useDaftarSerah(url, awal) {
   const [data, setData] = useState(awal);

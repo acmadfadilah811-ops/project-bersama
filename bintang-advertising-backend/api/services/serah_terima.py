@@ -324,12 +324,15 @@ def info_serah(job):
 def untuk_tim(user):
     """SPV/Kordiv/manajemen: titipan yang perlu tindakan dan SPK yang sedang dipegang tim."""
     batalkan_yang_basi()
-    from django.db.models import F, Q
+    from django.db.models import Exists, F, OuterRef, Q
     dipegang = JobBoard.objects.filter(status_pekerjaan__in=STATUS_AKTIF, pic_staff__role='staff')
     titipan = SerahTerimaJob.objects.filter(
         Q(status=SerahTerimaJob.Status.MENUNGGU)
         | Q(status=SerahTerimaJob.Status.DITOLAK, job__status_pekerjaan__in=STATUS_AKTIF, job__pic_staff=F('dari')),
     )
+    # Penolakan lama tidak relevan lagi bila SPK itu sudah punya titipan yang lebih baru.
+    lebih_baru = SerahTerimaJob.objects.filter(job=OuterRef('job'), pk__gt=OuterRef('pk'))
+    titipan = titipan.exclude(Q(status=SerahTerimaJob.Status.DITOLAK) & Exists(lebih_baru))
     if user.role in ('spv', 'kordiv'):
         tim = get_subordinate_user_ids(user)
         dipegang = dipegang.filter(pic_staff_id__in=tim, tahap__divisi_id__in=get_subordinate_divisi_ids(user))

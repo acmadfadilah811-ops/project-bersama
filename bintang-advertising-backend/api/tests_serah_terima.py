@@ -321,3 +321,15 @@ class TambahanTests(SerahTerimaJobTestBase):
         self._login(self.spv)
         res = self.client.get(reverse('serah-terima-tim'), secure=True)
         self.assertEqual([j['id'] for j in res.data['dipegang']], [self.job.id])
+
+    def test_penolakan_lama_hilang_setelah_ada_titipan_baru(self):
+        titipan_id = self._serahkan(progres=0).data['id']
+        self._login(self.b)
+        self.client.post(reverse('serah-terima-tolak', args=[titipan_id]), {'alasan': 'sibuk'}, secure=True)
+        User.objects.filter(pk__in=[self.a.pk, self.b.pk]).update(atasan=self.spv)
+        self._login(self.spv)
+        url = reverse('serah-terima-tim')
+        self.assertEqual(len(self.client.get(url, secure=True).data['titipan']), 1)
+        for ke in (self.b, self.a):  # dialihkan lalu dikembalikan ke pengirim awal
+            self.client.post(reverse('alihkan_job', args=[self.job.id]), {'ke_id': ke.id, 'alasan': 'x'}, secure=True)
+        self.assertEqual(self.client.get(url, secure=True).data['titipan'], [])

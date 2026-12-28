@@ -111,7 +111,8 @@ function App() {
         msgLower.includes('error') ||
         msgLower.includes('salah') ||
         msgLower.includes('tidak valid') ||
-        msgLower.includes('kosong')
+        msgLower.includes('kosong') ||
+        msgLower.includes('masih ada') // penolakan, mis. Selesai Kerja saat SPK masih dipegang
       ) {
         type = 'error';
       } else if (
