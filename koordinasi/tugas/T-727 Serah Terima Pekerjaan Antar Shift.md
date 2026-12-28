@@ -29,7 +29,7 @@ Lihat ringkasan kondisi sekarang di §3 dokumen desain: `api/views/jobs.py` (`as
 - [x] Notifikasi SPV 1 jam setelah shift B mulai (atau sejak titipan dibuat bila B sudah mulai kerja)
 - [x] Authorization server-side (satu divisi, sudah Mulai Kerja, bukan diri sendiri)
 - [ ] Tidak ada file melebihi 1000 baris
-- [ ] `graphify update .` sudah dijalankan
+- [x] `graphify update .` sudah dijalankan
 
 ## Hasil (2026-12-29)
 
@@ -45,7 +45,7 @@ Lihat ringkasan kondisi sekarang di §3 dokumen desain: `api/views/jobs.py` (`as
 
 **Uji:** seluruh tes backend 2.284 (SQLite): 4 gagal; 2 diperbaiki (tes SPK POS di `hr/tests_staff_dashboard` kini memilih Tetap Pegang dulu sesuai K5, tes notifikasi tidak lagi bergantung jam), lalu `tests_serah_terima` + `tests_staff_dashboard` 26/26 lulus. 2 lainnya sudah gagal di `main` bersih (fa0a08d): `tests_machine_usage` (klik sejak servis) dan `tests_order_list_query` (N+1). Build Vite lulus. Uji browser lokal: tombol Serahkan, dialog Selesai Kerja, kirim titipan, Selesai Kerja sesudahnya. **Belum diuji di browser:** tombol Terima/Tolak dan panel atasan (terhenti di layar persetujuan lisensi); keduanya hanya teruji lewat API.
 
-**Belum terpenuhi:** `graphify update .` (graphify tidak terpasang di mesin ini). Batas 1000 baris: file baru aman; `hr/views.py`, `api/views/orders.py`, `api/models.py` sudah di atas batas sebelum task ini (hanya ditambah beberapa baris).
+**Graph:** `graphify update .` dijalankan 2026-12-29 (graphifyy 0.9.137). Batas 1000 baris: file baru aman; `hr/views.py`, `api/views/orders.py`, `api/models.py` sudah di atas batas sebelum task ini (hanya ditambah beberapa baris).
 
 ## Catatan 2026-12-28 (penggabungan dengan T-729)
 - `main` (bd5cc44) sudah ditarik; perubahan T-727 tetap belum di-commit. Cadangan sebelum tarik: `D:/marketing/backup-t727-20261228`.
