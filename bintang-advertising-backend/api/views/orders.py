@@ -1951,6 +1951,10 @@ class ForwardJobView(APIView):
         ):
             return Response({'error': 'Anda tidak memiliki akses ke job ini.'}, status=status.HTTP_403_FORBIDDEN)
 
+        # Porsi yang sudah diserahkan antar shift: penerima yang meneruskan.
+        if job.diserahkan:
+            return Response({'error': 'SPK ini sudah diserahkan ke rekan.'}, status=status.HTTP_400_BAD_REQUEST)
+
         aksi         = request.data.get('aksi')          # 'forward', 'selesai', atau 'gagal'
         tahap_id     = request.data.get('tahap_id')
         pic_staff_id = request.data.get('pic_staff_id')

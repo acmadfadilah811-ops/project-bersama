@@ -66,6 +66,10 @@ class StaffDashboardAttendanceTest(APITestCase):
         clock_in = self.client.post('/api/hr/absensi/clock-in/', {}, format='json')
         self.assertEqual(clock_in.status_code, 201, clock_in.content)
 
+        # K5 serah terima (T-727): SPK yang masih dipegang wajib dipilih dulu.
+        pilih = self.client.post(f'/api/jobs/{self.job.id}/tetap-pegang/', {}, format='json')
+        self.assertEqual(pilih.status_code, 200, pilih.content)
+
         clock_out = self.client.post('/api/hr/absensi/clock-out/', {}, format='json')
         self.assertEqual(clock_out.status_code, 200, clock_out.content)
 

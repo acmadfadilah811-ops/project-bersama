@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { Play, CheckCircle2, Clock, FileText, Layers, Calendar, Users } from 'lucide-react';
 import DeadlineBadge from '../../components/DeadlineBadge';
 import { todayISO } from '../../../../utils/date';
+import SerahkanModal from '../../../serah-terima/SerahkanModal';
+import TitipanPanel from '../../../serah-terima/TitipanPanel';
 
 const formatRentangTanggal = (dari, sampai) => {
   const hariIni = todayISO();
@@ -48,6 +51,7 @@ export default function KanbanPersonal({
   onDonePageChange, onDoneDateFromChange, onDoneDateToChange,
   onSelectJob, onStart, onComplete, onSplit,
 }) {
+  const [serahkanJob, setSerahkanJob] = useState(null);
   const rentangLabel = formatRentangTanggal(doneDateFrom || todayISO(), doneDateTo || todayISO());
   const doneTotalPages = Math.max(1, Math.ceil(doneJobsCount / donePageSize));
 
@@ -89,6 +93,14 @@ export default function KanbanPersonal({
 
   return (
     <div className="space-y-4">
+      <TitipanPanel />
+      {serahkanJob && (
+        <SerahkanModal
+          jobId={serahkanJob.id}
+          judul={`${serahkanJob.nama_produk} · ${serahkanJob.tahap_nama}`}
+          onClose={() => setSerahkanJob(null)}
+        />
+      )}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-bold text-slate-800">Kanban Personal</h2>
@@ -233,7 +245,7 @@ export default function KanbanPersonal({
                         )}
 
                         {/* Quick Action Shortcuts inside Kanban Card */}
-                        <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between">
+                        <div className="mt-2 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5">
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
@@ -244,6 +256,24 @@ export default function KanbanPersonal({
                             <FileText size={12} />
                             Buka Workspace
                           </button>
+
+                          {(colKey === 'todo' || colKey === 'progress') && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSerahkanJob(job);
+                              }}
+                              className="px-2 py-1 rounded bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 text-[9px] font-extrabold shadow-sm"
+                            >
+                              Serahkan
+                            </button>
+                          )}
+
+                          {colKey === 'done' && job.diserahkan && (
+                            <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                              Diserahkan
+                            </span>
+                          )}
 
                           {colKey === 'todo' && (
                             <button

@@ -291,6 +291,26 @@ class ClockOutView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        # K5 (2026-12-20, Desain Serah Terima Pekerjaan Antar Shift): wajib
+        # pilih Serahkan ke Rekan / Tetap Pegang untuk setiap SPK yang masih
+        # dipegang sebelum boleh Selesai Kerja -- dikunci di API, bukan
+        # cuma dialog UI.
+        from api.services.serah_terima import job_dipegang_belum_dipilih
+        from api.serializers import JobBoardSerializer
+
+        belum_dipilih = list(job_dipegang_belum_dipilih(request.user))
+        if belum_dipilih:
+            return Response(
+                {
+                    "detail": (
+                        f"Masih ada {len(belum_dipilih)} SPK yang Anda pegang. "
+                        "Serahkan ke rekan atau pilih 'Tetap Pegang' untuk masing-masing sebelum Selesai Kerja."
+                    ),
+                    "jobs_belum_dipilih": JobBoardSerializer(belum_dipilih, many=True).data,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         absensi.jam_keluar = now
         if request.data.get("catatan"):
             absensi.catatan = (absensi.catatan + " | " + request.data["catatan"]).strip(" |")

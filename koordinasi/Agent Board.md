@@ -158,6 +158,8 @@ Satu-satunya papan status untuk semua pekerjaan agent. Cara pakai ada di [[Proto
 
 > **T-726 — review (Codex):** daftar awal bot WA memakai kategori aktif; tindakan Order/Tanya Detail/Lainnya memakai quick reply native; test 45/45 dan deploy VPS healthy/HTTP 200.
 
+| [[T-727 Serah Terima Pekerjaan Antar Shift\|T-727]] | Implementasi desain F1 [[Desain Serah Terima Pekerjaan Antar Shift]] (disetujui user 2026-12-20): titip SPK ke rekan satu divisi shift lain, wajib Terima, insentif dibagi, wajib pilih saat Selesai Kerja, SPV diberi tahu 1 jam setelah shift penerima mulai | `review` | Claude | tinggi | — |
+
 ## Selesai
 
 | ID | Task | Agent | Tanggal |

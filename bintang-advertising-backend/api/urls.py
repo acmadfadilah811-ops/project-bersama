@@ -14,6 +14,7 @@ from .views.starfoto import (
     SesiJadwalView, SesiSayaView, SesiTerlewatView, UsulanTambahanDetailView,
 )
 from .views.web_push import KunciPublikPushView, LanggananPushView
+from .views.serah_terima import AlihkanJobView, SerahkanJobView, SerahTerimaViewSet, TetapPegangJobView
 from .views.dinas_luar import DinasLuarAktifView, DinasLuarListView, DinasLuarMulaiView, DinasLuarSelesaiView
 from .views.starfoto_approval import (
     ApprovalFotoBerkasView, ApprovalPublikView, ApprovalStaffView, ApprovalTertundaView, EditFotoAntreanView,
@@ -71,6 +72,7 @@ router.register(r'order-void-requests', views.OrderVoidRequestViewSet, basename=
 router.register(r'order-return-requests', views.OrderReturnRequestViewSet, basename='order-return-request')
 router.register(r'pengembalian', views.PengembalianOrderViewSet, basename='pengembalian')
 router.register(r'jobs',        views.JobBoardViewSet, basename='job')
+router.register(r'serah-terima', SerahTerimaViewSet, basename='serah-terima')
 
 router.register(r'inventory', views.InventoryItemViewSet, basename='inventory')
 router.register(r'product-prices', views.ProductPriceViewSet)
@@ -173,6 +175,10 @@ urlpatterns = [
     path('orders/<str:order_id>/kirim-id-whatsapp/', views.OrderIdLacakWhatsAppView.as_view(), name='order-id-lacak-whatsapp'),
     path('orders/<str:order_id>/assign/', AssignOrderView.as_view(), name='assign_order'),
     path('jobs/<int:job_id>/forward/', ForwardJobView.as_view(), name='forward_job'),
+    # Serah terima SPK antar shift (2026-12-20, F1 approved).
+    path('jobs/<int:job_id>/serahkan/', SerahkanJobView.as_view(), name='serahkan_job'),
+    path('jobs/<int:job_id>/alihkan/', AlihkanJobView.as_view(), name='alihkan_job'),
+    path('jobs/<int:job_id>/tetap-pegang/', TetapPegangJobView.as_view(), name='tetap_pegang_job'),
     # Pengembalian pekerjaan ke tahap sebelumnya (PRD-05 UAT, 2026-09-29).
     path('jobs/<int:job_id>/kembalikan/', KembalikanJobView.as_view(), name='kembalikan_job'),
     path('jobs/<int:job_id>/insentif/', JobInsentifView.as_view(), name='job_insentif'),

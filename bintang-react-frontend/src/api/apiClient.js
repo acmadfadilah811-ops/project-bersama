@@ -53,6 +53,12 @@ apiClient.interceptors.response.use(
 
     const originalRequest = error.config;
 
+    // Serah terima antar shift: Selesai Kerja ditolak selama masih ada SPK
+    // yang belum dipilih -- dialognya (DialogSelesaiKerja) ada di Layout.
+    if (error.response?.data?.jobs_belum_dipilih) {
+      window.dispatchEvent(new CustomEvent('bintang:serah-terima-wajib', { detail: error.response.data.jobs_belum_dipilih }));
+    }
+
     // Gerbang absensi HR (2026-09-29, api/authentication.py backend): staff
     // belum absen masuk / sudah absen pulang di HR -> seluruh aplikasi
     // terkunci. Keluarkan dari sesi dan tampilkan alasannya di halaman login

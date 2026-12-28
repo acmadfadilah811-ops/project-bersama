@@ -12,6 +12,7 @@ import {
   Printer,
 } from 'lucide-react';
 import apiClient from '../../../api/apiClient';
+import TimSerahTerimaPanel from '../../serah-terima/TimSerahTerimaPanel';
 
 const STATUS_BADGE = {
   antrean: 'bg-slate-100 text-slate-700 border-slate-200',
@@ -133,6 +134,8 @@ export default function KordivSpvTeamBoard({ role }) {
 
   return (
     <div className="space-y-3">
+      <TimSerahTerimaPanel />
+
       {/* Ringkasan */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white rounded-lg border border-slate-200 p-3 shadow-sm flex items-center justify-between">

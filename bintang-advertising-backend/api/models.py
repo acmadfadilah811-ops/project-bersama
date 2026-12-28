@@ -1069,6 +1069,18 @@ class JobBoard(models.Model):
         max_digits=12, decimal_places=4, null=True, blank=True,
         help_text="Porsi qty yang dikerjakan job ini. Kosong = qty penuh item sumber (belum dibagi ke operator lain).",
     )
+
+    # True = job ini ditutup lewat Serah Terima Antar Shift (2026-12-20) --
+    # porsi A yang SUDAH dikerjakan sebelum dititipkan ke B. TIDAK pernah
+    # meneruskan pesanan ke tahap berikutnya walau status_pekerjaan jadi
+    # 'selesai' (lihat services/serah_terima.py & pengecekan di spk.py) --
+    # hanya job B (porsi yang menyelesaikan) yang boleh menggerakkan alur.
+    diserahkan = models.BooleanField(default=False, help_text="Job ditutup via Serah Terima Antar Shift, tidak meneruskan pesanan")
+    # K5: kapan staff memilih "Tetap Pegang" (bukan menyerahkan) saat Selesai
+    # Kerja. Diset ulang (null) tiap kali job berpindah status, supaya staff
+    # harus memilih lagi di shift berikutnya kalau job masih dipegang --
+    # terlihat SPV lewat ringkasan tim bila berulang tanpa progres.
+    dipilih_tetap_pegang_pada = models.DateTimeField(null=True, blank=True)
     
     otp_code = models.CharField(max_length=10, blank=True, default="")
     otp_requested = models.BooleanField(default=False)
@@ -1578,4 +1590,6 @@ from .dinas_models import *  # noqa: F401,F403
 # Order kasir dikirim ke CRM (2026-10-12).
 from .crm_push_models import *  # noqa: F401,F403
 # Langganan notifikasi Web Push per perangkat (2026-10-21).
-from .webpush_models import *  # noqa: F401,F403
+from .webpush_models import *
+# Serah terima SPK antar shift (2026-12-20, F1 approved).
+from .serah_terima_models import *  # noqa: F401,F403

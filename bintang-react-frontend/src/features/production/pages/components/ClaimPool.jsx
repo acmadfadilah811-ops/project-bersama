@@ -1,3 +1,4 @@
+import TitipanPanel from '../../../serah-terima/TitipanPanel';
 import { useMemo, useState } from 'react';
 import { Inbox, UserCheck, UserPlus, Ruler, Clipboard, AlertCircle, Layers, ClipboardList, ArrowUpDown, Search, Filter, Eye } from 'lucide-react';
 import DeadlineBadge from '../../components/DeadlineBadge';
@@ -92,6 +93,7 @@ export default function ClaimPool({
 
   return (
     <div className="space-y-4">
+      <TitipanPanel />
       {/* Header Panel */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 border border-slate-200 rounded-xl shadow-2xs">
         <div>

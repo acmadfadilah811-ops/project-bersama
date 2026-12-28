@@ -30,6 +30,7 @@ import Reports from './features/reports/pages/Reports';
 import Komplain from './features/komplain/pages/Komplain';
 import { useAuth } from './context/AuthContext';
 import ProductionApp from './features/production/pages/ProductionApp';
+import DialogSelesaiKerja from './features/serah-terima/DialogSelesaiKerja';
 import StaffCreateOrderPage from './features/production/pages/StaffCreateOrderPage';
 import SesiFotoPage from './features/starfoto/pages/SesiFotoPage';
 import RekapDinasLuarPage from './features/starfoto/pages/RekapDinasLuarPage';
@@ -148,6 +149,7 @@ function App() {
       <DynamicIslandProvider>
         <BrowserRouter>
           <IdleLogoutGuard />
+          <DialogSelesaiKerja />
           <Routes>
             {/* Halaman publik */}
             <Route path="/login" element={<Login />} />
