@@ -105,11 +105,15 @@ services:
   # Gateway origin — hanya bind loopback host; akses publik masuk lewat cloudflared.
   # Rute /api, /admin, /static, /media ke backend (round-robin ke semua
   # replica lewat DNS Docker bawaan); selain itu ke frontend (SPA).
+  # Port host dipindah dari 80 ke 8081: port 80 bentrok dengan nginx Horilla
+  # HR (host terpisah tapi berbagi VPS yang sama) -- gateway ini sendiri
+  # tidak butuh port 80 karena trafik publik masuk lewat cloudflared ke
+  # jaringan docker internal, bukan lewat port host ini (2026-12-07).
   gateway:
     image: nginx:1.27-alpine
     restart: unless-stopped
     ports:
-      - "127.0.0.1:80:80"
+      - "127.0.0.1:8081:80"
     volumes:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - static_files:/srv/static:ro
